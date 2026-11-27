@@ -25,6 +25,7 @@
         transportZi: 10,        // transport / mic dejun pe zi de prezență
         transportScoalaZi: 12,  // valoare zi transport școală (pentru excepții)
         taxaVara: 1300,
+        absenteLunaAnterioara: true, // nota lunii L scade absențele din luna L-1
         scadentaZi: 5,          // plata 1-5 ale lunii
         penalizareZi: 10,
         penalizareMax: 200,
@@ -107,10 +108,13 @@
     state.cheltuieli = state.cheltuieli || [];
     if (!state.settings.startLuna) state.settings.startLuna = Cal.currentMonth();
     // la prima deschidere încarcă automat datele inițiale (copii, absențe, opționale), dacă fișierul există
+    // sau le actualizează când vine o versiune nouă din Excel (păstrând ce s-a completat în CRM)
     const seed = window.TICPITIC_DATE_INITIALE;
-    if (!state.students.length && seed && !localStorage.getItem(KEY + '-seeded')) {
-      importData(seed, 'merge');
-      localStorage.setItem(KEY + '-seeded', '1');
+    const ver = seed && (seed.versiuneDate || '1');
+    if (seed && localStorage.getItem(KEY + '-seeded') !== ver) {
+      const res = importData(seed, 'merge');
+      localStorage.setItem(KEY + '-seeded', ver);
+      window.__importInfo = res;
     }
     return state;
   }
@@ -163,11 +167,14 @@
     const idMap = {};
     for (const s of obj.students || []) {
       const ex = byName.get(key(s.nume));
-      if (ex) { idMap[s.id] = ex.id; Object.assign(ex, normalizeStudent({ ...s, id: ex.id })); updated++; }
+      if (ex) { idMap[s.id] = ex.id; mergeFromExcel(ex, s); updated++; }
       else { const n = normalizeStudent({ ...s, id: uid('s') }); idMap[s.id] = n.id; state.students.push(n); added++; }
     }
-    const lunile = Object.keys(obj.luni || {}).sort();
-    if (lunile[0] && lunile[0] < state.settings.startLuna) state.settings.startLuna = lunile[0];
+    if (obj.startLuna) state.settings.startLuna = obj.startLuna;
+    else {
+      const lunile = Object.keys(obj.luni || {}).sort();
+      if (lunile[0] && lunile[0] < state.settings.startLuna) state.settings.startLuna = lunile[0];
+    }
     for (const [luna, m] of Object.entries(obj.luni || {})) {
       const t = month(luna);
       for (const f of ['absente', 'absenteNr', 'ajustari', 'emise']) {
@@ -181,6 +188,23 @@
     save();
     return { adaugati: added, actualizati: updated };
   }
+  // Actualizare din Excel: opționalele și tariful vin din tabel (sursa de adevăr);
+  // celelalte câmpuri se completează doar dacă în tabel au valoare, ca să nu se piardă ce s-a scris în CRM.
+  function mergeFromExcel(ex, s) {
+    const fill = (a, b) => {
+      for (const k of Object.keys(b)) {
+        const v = b[k];
+        if (v && typeof v === 'object' && !Array.isArray(v)) { a[k] = a[k] && typeof a[k] === 'object' ? a[k] : {}; fill(a[k], v); }
+        else if (Array.isArray(v)) { v.forEach((x, i) => { if (x && typeof x === 'object') { a[k] = a[k] || []; a[k][i] = a[k][i] || {}; fill(a[k][i], x); } }); }
+        else if (v !== '' && v != null && v !== false && !(v === 'Mama' && a[k])) a[k] = v;
+      }
+    };
+    const { id, optionale, tarif, status, dataInscriere, documente, ...rest } = s;
+    fill(ex, rest);
+    ex.optionale = optionale || {};
+    ex.tarif = Object.assign({ tip: 'standard', taxa: 0, masa: true, transport: true, sumaZi: 0 }, tarif);
+  }
+
   function key(n) { return (n || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(); }
 
   function exportData() { return JSON.stringify(state, null, 1); }

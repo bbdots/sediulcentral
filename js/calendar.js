@@ -63,11 +63,13 @@
 
   const LUNI = ['Ianuarie', 'Februarie', 'Martie', 'Aprilie', 'Mai', 'Iunie', 'Iulie', 'August', 'Septembrie', 'Octombrie', 'Noiembrie', 'Decembrie'];
   const ZILE = ['D', 'L', 'Ma', 'Mi', 'J', 'V', 'S'];
+  function monthShort(luna) { return LUNI[Number(luna.split('-')[1]) - 1].slice(0, 3).toLowerCase() + '.'; }
+  function monthName(luna) { return LUNI[Number(luna.split('-')[1]) - 1].toLowerCase(); }
   function monthLabel(luna) { const [y, m] = luna.split('-').map(Number); return `${LUNI[m - 1]} ${y}`; }
   function currentMonth() { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; }
   function shiftMonth(luna, n) { const [y, m] = luna.split('-').map(Number); const d = new Date(y, m - 1 + n, 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; }
   function today() { return iso(new Date()); }
   function fmtDate(s) { if (!s) return ''; const [y, m, d] = s.split('-'); return `${d}.${m}.${y}`; }
 
-  window.Cal = { monthDays, workingDays, monthLabel, currentMonth, shiftMonth, today, fmtDate, iso, LUNI, ZILE, orthodoxEaster };
+  window.Cal = { monthDays, workingDays, monthLabel, monthShort, monthName, currentMonth, shiftMonth, today, fmtDate, iso, LUNI, ZILE, orthodoxEaster };
 })();

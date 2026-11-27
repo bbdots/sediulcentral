@@ -47,7 +47,7 @@
           <div><span>Clasa</span><b>${esc(s.clasa) || '–'}</b></div>
           <div><span>Luna</span><b>${esc(Cal.monthLabel(c.luna))}</b></div>
           <div><span>Scadență</span><b>${scadenta}</b></div>
-          <div class="r-days"><i>${c.zile}<small>zile</small></i><i class="pres">${c.prezente}<small>prez.</small></i><i class="abs">${c.absente}<small>abs.</small></i></div>
+          <div class="r-days"><i>${c.zile}<small>zile ${Cal.monthShort(c.luna)}</small></i><i class="abs">${c.absente}<small>abs. ${Cal.monthShort(c.absLuna)}</small></i><i class="pres">${c.prezente}<small>zile de plată</small></i></div>
         </div>
         <div class="r-sec">Servicii</div>
         ${items.join('')}
@@ -170,5 +170,5 @@
     setTimeout(() => window.print(), 50);
   }
 
-  window.Docs = { nota, fisa, contract, gdpr, print, esc };
+  window.Docs = { nota, nrNota, fisa, contract, gdpr, print, esc };
 })();

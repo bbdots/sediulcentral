@@ -29,6 +29,12 @@ De aceea:
 
 ## Reguli de calcul
 
+- **Nota pe luna L se plătește în avans, între 1 și 5 ale lunii L.** Se iau zilele lucrătoare din L
+  și se scad absențele din luna L−1 (regularizare). Exemplu: nota pe decembrie = zile lucrătoare
+  decembrie − absențe noiembrie. Absențele se trec în *Prezență și absențe* pe luna în care au avut loc.
+- Numărul de zile lucrătoare se poate seta manual din *Note de plată → Zile lucrătoare*.
+- Notele se pot tipări (două pe A4) sau descărca toate ca imagini JPG pătrate 1080 × 1080 (arhivă ZIP).
+
 - Zile lucrătoare = luni–vineri, minus sărbătorile legale, punțile (sărbătoare marți → și lunea liberă,
   joi → și vinerea), 24 dec–1 ian, a treia zi de Paște și ultima săptămână din august (conform contractului).
 - Tarif **standard**: taxa din Setări + masă × prezențe + transport × prezențe (fiecare se poate opri per copil).

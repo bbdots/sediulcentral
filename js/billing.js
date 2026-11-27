@@ -18,7 +18,10 @@
     const m = Store.month(luna);
     const aj = m.ajustari[s.id] || {};
     const zile = zileLucratoare(luna);
-    const abs = absences(s.id, luna);
+    // Nota se plătește în avans (1-5 ale lunii): zilele lucrătoare ale lunii curente
+    // minus absențele din luna anterioară (regularizare).
+    const absLuna = T.absenteLunaAnterioara === false ? luna : Cal.shiftMonth(luna, -1);
+    const abs = absences(s.id, absLuna);
     // pentru tarif zilnic se pot introduce direct zilele de prezenta (copil care vine doar unele zile)
     const prezente = aj.prezente != null && aj.prezente !== '' ? Number(aj.prezente) : Math.max(0, zile - abs.nr);
     const t = s.tarif;
@@ -56,7 +59,7 @@
     }
 
     return {
-      sid: s.id, nume: s.nume, luna, zile, absente: abs.nr, absDates: abs.dates, absSursa: abs.sursa, prezente,
+      sid: s.id, nume: s.nume, luna, zile, absLuna, absente: abs.nr, absDates: abs.dates, absSursa: abs.sursa, prezente,
       taxa: round(taxa), masa: round(masa), transport: round(transport), optionale, totalOpt: round(totalOpt),
       exceptii, info: aj.info || '', total: round(total), platit: round(platit), sold, penalizare, zileIntarziere,
       tip: t.tip,

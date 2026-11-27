@@ -168,7 +168,7 @@
         <p class="sub">Clasa ${esc(s.clasa) || '–'} · ${esc(s.scoala) || '–'} · preluat de ${esc(s.responsabil) || '–'}</p></div>
         <div class="toolbar"><button id="edit" class="primary">Editează</button>
           <button data-doc="fisa">Fișă înscriere</button><button data-doc="contract">Contract</button><button data-doc="gdpr">Acord GDPR</button>
-          <button id="nota">Notă de plată</button></div></div>
+          <button id="nota">Notă de plată</button><button id="notajpg">Notă JPG</button></div></div>
       <div class="grid g2">
         <div class="card"><h2>Contacte</h2><table>
           ${line('Părinte 1', `${esc(p0.nume)} ${telLink(p0.tel)} ${p0.email ? '· <a href="mailto:' + esc(p0.email) + '">' + esc(p0.email) + '</a>' : ''}`)}
@@ -207,6 +207,7 @@
     $('#edit', v).onclick = () => editStudent(s);
     $$('[data-doc]', v).forEach(b => b.onclick = () => Docs.print(Docs[b.dataset.doc](s)));
     $('#nota', v).onclick = () => Docs.print(Docs.nota(c, s));
+    $('#notajpg', v).onclick = () => Imagini.one(s, luna);
     $$('[data-nota]', v).forEach(b => b.onclick = () => Docs.print(Docs.nota(Billing.calc(s, b.dataset.nota), s)));
     $('#pay', v).onclick = () => payDialog(s.id, luna, () => routes.elev(v, id));
     $$('[data-delpay]', v).forEach(b => b.onclick = () => {
@@ -369,17 +370,17 @@
     const elevi = Store.activeStudents();
     const zile = Billing.zileLucratoare(ui.luna);
     v.innerHTML = `
-      <div class="head"><div><h1>Prezență și absențe</h1><p class="sub">Click pe o zi = absent (roșu). ${zile} zile lucrătoare${m.zileOverride ? ' (setat manual)' : ''}. Zilele gri sunt sărbători / închise.</p></div>
-        <div class="toolbar">${monthPicker()}<button id="zov">Zile lucrătoare…</button><button id="exp">Export CSV</button></div></div>
+      <div class="head"><div><h1>Prezență și absențe</h1><p class="sub">Click pe o zi = absent (roșu). Zilele gri sunt sărbători / închise. Absențele din ${Cal.monthName(ui.luna)} se scad din nota pe ${Cal.monthName(Cal.shiftMonth(ui.luna, 1))}.</p></div>
+        <div class="toolbar">${monthPicker()}<button id="exp">Export CSV</button></div></div>
       <div class="table-wrap att"><table>
-        <tr><th>Elev</th>${days.map(d => `<th class="${d.closed ? 'wk' : ''}" title="${esc(d.why)}">${d.day}<span class="d">${Cal.ZILE[d.dow]}</span></th>`).join('')}<th class="num">Abs.</th><th class="num">Prez.</th></tr>
+        <tr><th>Elev</th>${days.map(d => `<th class="${d.closed ? 'wk' : ''}" title="${esc(d.why)}">${d.day}<span class="d">${Cal.ZILE[d.dow]}</span></th>`).join('')}<th class="num">Abs.</th></tr>
         ${elevi.map(s => {
           const list = new Set(m.absente[s.id] || []);
           const nr = Billing.absences(s.id, ui.luna);
           return `<tr><td><a href="#/elev/${s.id}">${esc(s.nume)}</a></td>${days.map(d => d.closed ? `<td style="background:#f1efea"></td>` :
             `<td><button class="cell ${list.has(d.date) ? 'abs' : ''}" data-s="${s.id}" data-d="${d.date}">${list.has(d.date) ? 'A' : ''}</button></td>`).join('')}
             <td class="num"><input type="number" min="0" data-nr="${s.id}" value="${nr.nr}" style="width:56px;padding:3px 5px" title="${nr.sursa === 'număr' ? 'Număr introdus manual' : 'Calculat din grilă'}" ${list.size ? 'disabled' : ''}></td>
-            <td class="num">${Math.max(0, zile - nr.nr)}</td></tr>`;
+            </tr>`;
         }).join('') || `<tr><td class="empty" colspan="${days.length + 3}">Niciun elev activ.</td></tr>`}
       </table></div>
       <p class="muted">Dacă nu țineți evidența pe zile, puteți scrie direct numărul de absențe în coloana „Abs.” (se dezactivează automat când marcați zile în grilă).</p>`;
@@ -395,12 +396,6 @@
       if (i.value === '') delete m.absenteNr[i.dataset.nr]; else m.absenteNr[i.dataset.nr] = Number(i.value);
       Store.save(); routes.prezenta(v);
     });
-    $('#zov', v).onclick = () => {
-      const val = prompt(`Zile lucrătoare calculate automat: ${Cal.workingDays(ui.luna).length}.\nIntroduceți alt număr (gol = automat):`, m.zileOverride || '');
-      if (val === null) return;
-      if (val.trim() === '') delete m.zileOverride; else m.zileOverride = Number(val);
-      Store.save(); routes.prezenta(v);
-    };
     $('#exp', v).onclick = () => {
       const rows = [['Elev', ...days.map(d => d.day), 'Absențe', 'Prezențe']];
       elevi.forEach(s => { const l = new Set(m.absente[s.id] || []); const n = Billing.absences(s.id, ui.luna).nr; rows.push([s.nume, ...days.map(d => d.closed ? '-' : l.has(d.date) ? 'A' : ''), n, zile - n]); });
@@ -469,10 +464,10 @@
     const tot = k => rows.reduce((a, r) => a + (typeof k === 'function' ? k(r.c) : r.c[k]), 0);
     const sedOpts = st().optionale.filter(o => o.tip === 'sedinta');
     v.innerHTML = `
-      <div class="head"><div><h1>Note de plată</h1><p class="sub">${Cal.monthLabel(ui.luna)} · ${Billing.zileLucratoare(ui.luna)} zile lucrătoare · completați excepțiile, apoi tipăriți toate notele</p></div>
-        <div class="toolbar">${monthPicker()}<button id="exp">Export CSV</button><button class="primary" id="printall">Tipărește toate notele</button></div></div>
+      <div class="head"><div><h1>Note de plată</h1><p class="sub">${Cal.monthLabel(ui.luna)} · ${Billing.zileLucratoare(ui.luna)} zile lucrătoare în ${Cal.monthName(ui.luna)} − absențele din ${Cal.monthName(Cal.shiftMonth(ui.luna, -1))} · plată în avans 1–${st().settings.tarife.scadentaZi} ${Cal.monthName(ui.luna)}</p></div>
+        <div class="toolbar">${monthPicker()}<button id="zov">Zile lucrătoare (${Billing.zileLucratoare(ui.luna)})…</button><button id="exp">Export CSV</button><button id="printall">Tipărește toate notele</button><button class="primary" id="jpgall">Descarcă toate ca JPG</button></div></div>
       <div class="table-wrap"><table>
-        <tr><th>Elev</th><th class="num">Abs.</th><th class="num">Prez.</th><th class="num">Taxă</th><th class="num">Masă</th><th class="num">Transp.</th><th class="num">Opționale</th>
+        <tr><th>Elev</th><th class="num">Abs. ${Cal.monthShort(Cal.shiftMonth(ui.luna, -1))}</th><th class="num">Zile plată</th><th class="num">Taxă</th><th class="num">Masă</th><th class="num">Transp.</th><th class="num">Opționale</th>
           ${sedOpts.map(o => `<th class="num" title="${esc(o.nume)}">Ședințe ${esc(o.nume.split(' ')[0])}</th>`).join('')}
           <th class="num">Excepții (±lei)</th><th>Informații adiționale</th><th class="num">Total</th><th class="num">Rest</th><th></th></tr>
         ${rows.map(({ s, c }) => `<tr>
@@ -484,7 +479,8 @@
           <td><input data-info="${s.id}" value="${esc(c.info)}" placeholder="ex. - 3 zile tr. școală"></td>
           <td class="num"><b>${lei(c.total)}</b></td>
           <td class="num">${c.sold > 0 ? `<span class="pill bad">${lei(c.sold)}</span>` : '<span class="pill ok">0</span>'}</td>
-          <td class="right" style="white-space:nowrap"><button class="sm" data-print="${s.id}">Notă</button> <button class="sm" data-pay="${s.id}">Încasează</button></td></tr>`).join('')}
+          <td class="right" style="white-space:nowrap"><button class="sm" data-print="${s.id}">Notă</button> <button class="sm" data-jpg="${s.id}">JPG</button> <button class="sm" data-pay="${s.id}">Încasează</button></td></tr>`).join('')}
+        ${rows.length ? '' : `<tr><td colspan="20" class="empty">Nu există note pentru această lună. Facturarea în CRM începe cu ${Cal.monthLabel(st().settings.startLuna)} (vezi Setări).</td></tr>`}
         <tfoot><tr><td>Total (${rows.length})</td><td class="num">${tot('absente')}</td><td class="num">${tot('prezente')}</td><td class="num">${lei(tot('taxa'))}</td><td class="num">${lei(tot('masa'))}</td><td class="num">${lei(tot('transport'))}</td><td class="num">${lei(tot('totalOpt'))}</td>${sedOpts.map(() => '<td></td>').join('')}<td class="num">${lei(tot('exceptii'))}</td><td></td><td class="num">${lei(tot('total'))}</td><td class="num">${lei(tot(c => Math.max(0, c.sold)))}</td><td></td></tr></tfoot>
       </table></div>
       <p class="muted">Taxa standard, masa și transportul pe zi se modifică din <a href="#/setari">Setări</a>; tariful fiecărui copil (fix, zilnic, cu/fără masă) din fișa lui.</p>`;
@@ -496,7 +492,19 @@
     $$('[data-sed]', v).forEach(i => i.onchange = () => { const a = aj(i.dataset.sed); a.sedinte = a.sedinte || {}; a.sedinte[i.dataset.o] = Number(i.value) || 0; Store.save(); routes.note(v); });
     $$('[data-print]', v).forEach(b => b.onclick = () => { const s = Store.student(b.dataset.print); Docs.print(Docs.nota(Billing.calc(s, ui.luna), s)); });
     $$('[data-pay]', v).forEach(b => b.onclick = () => payDialog(b.dataset.pay, ui.luna, () => routes.note(v)));
+    $('#zov', v).onclick = () => {
+      const val = prompt(`Zile lucrătoare calculate automat: ${Cal.workingDays(ui.luna).length}.\nIntroduceți alt număr (gol = automat):`, m.zileOverride || '');
+      if (val === null) return;
+      if (val.trim() === '') delete m.zileOverride; else m.zileOverride = Number(val);
+      Store.save(); routes.note(v);
+    };
     $('#printall', v).onclick = () => Docs.print(rows.map(({ s }) => Docs.nota(Billing.calc(s, ui.luna), s)).join(''));
+    $$('[data-jpg]', v).forEach(b => b.onclick = () => Imagini.one(Store.student(b.dataset.jpg), ui.luna));
+    $('#jpgall', v).onclick = async e => {
+      const btn = e.currentTarget; btn.disabled = true; btn.textContent = 'Se generează…';
+      try { const n = await Imagini.all(rows.map(r => r.s), ui.luna); toast(`${n} note descărcate (arhivă ZIP)`); }
+      finally { btn.disabled = false; btn.textContent = 'Descarcă toate ca JPG'; }
+    };
     $('#exp', v).onclick = () => {
       const opts = st().optionale;
       const out = [['Nume Prenume', 'Luna', 'Nr zile lucratoare', 'Nr. Absente', 'Nr. Prezente', 'Taxa', 'Masa', 'Transport/Micul Dejun', 'Exceptii', ...opts.map(o => o.nume), 'Informatii aditionale', 'Total de plata', 'Achitat', 'Rest']];
