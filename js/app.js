@@ -717,11 +717,16 @@
       ${vechi.length ? `<div class="card"><h2>Restanțe din lunile anterioare</h2><table><tr><th>Elev</th><th>Luna</th><th class="num">Rest</th><th></th></tr>
         ${vechi.map(c => `<tr><td>${esc(c.nume)}</td><td>${Cal.monthLabel(c.luna)}</td><td class="num">${lei(c.sold)}</td><td class="right"><button class="sm" data-payold="${c.sid}|${c.luna}">Încasează</button></td></tr>`).join('')}</table></div>` : ''}
       <div class="card"><h2>Încasări înregistrate pentru ${Cal.monthLabel(ui.luna)}</h2>
-        ${plati.length ? `<table><tr><th>Data</th><th>Elev</th><th class="num">Sumă</th><th>Metodă</th><th>Nr.</th><th>Obs.</th></tr>
-        ${plati.map(p => `<tr><td>${Cal.fmtDate(p.data)}</td><td>${esc((Store.student(p.sid) || {}).nume || '?')}</td><td class="num">${lei(p.suma)}</td><td>${esc(p.metoda)}</td><td>${esc(p.nr)}</td><td>${esc(p.obs)}</td></tr>`).join('')}</table>` : '<p class="muted">Nicio încasare.</p>'}
+        ${plati.length ? `<table><tr><th>Data</th><th>Elev</th><th class="num">Sumă</th><th>Metodă</th><th>Nr.</th><th>Obs.</th><th></th></tr>
+        ${plati.map(p => `<tr><td>${Cal.fmtDate(p.data)}</td><td>${esc((Store.student(p.sid) || {}).nume || '?')}</td><td class="num">${lei(p.suma)}</td><td>${esc(p.metoda)}</td><td>${esc(p.nr)}</td><td>${esc(p.obs)}</td><td class="right"><button class="sm danger" data-delp="${p.id}">Șterge</button></td></tr>`).join('')}</table>` : '<p class="muted">Nicio încasare.</p>'}
       </div>`;
     bindMonthPicker(v, () => routes.incasari(v));
     $$('[data-pay]', v).forEach(b => b.onclick = () => payDialog(b.dataset.pay, ui.luna, () => routes.incasari(v)));
+    $$('[data-delp]', v).forEach(b => b.onclick = () => {
+      const p = st().plati.find(x => x.id === b.dataset.delp); if (!p) return;
+      if (!confirm(`Ștergeți încasarea de ${lei(p.suma)} de la ${(Store.student(p.sid) || {}).nume || '?'}?`)) return;
+      st().plati = st().plati.filter(x => x.id !== p.id); Store.save(); toast('Încasare ștearsă'); routes.incasari(v);
+    });
     $$('[data-payold]', v).forEach(b => b.onclick = () => { const [sid, l] = b.dataset.payold.split('|'); payDialog(sid, l, () => routes.incasari(v)); });
   };
 
