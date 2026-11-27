@@ -354,6 +354,16 @@
     draw();
   }
 
+  // șterge toate încasările unui copil pe o lună (ex. plăți introduse de probă)
+  function undoPay(sid, luna, after) {
+    const list = st().plati.filter(p => p.sid === sid && p.luna === luna);
+    if (!list.length) return;
+    const tot = list.reduce((a, p) => a + Number(p.suma), 0);
+    if (!confirm(`Anulați ${list.length > 1 ? list.length + ' încasări' : 'încasarea'} de ${lei(tot)} de la ${Store.student(sid).nume} pentru ${Cal.monthLabel(luna)}?`)) return;
+    st().plati = st().plati.filter(p => !(p.sid === sid && p.luna === luna));
+    Store.save(); toast('Plată anulată'); after && after();
+  }
+
   function payDialog(sid, luna, after) {
     const s = Store.student(sid);
     const c = Billing.calc(s, luna);
@@ -651,7 +661,7 @@
           <td><input data-info="${s.id}" value="${esc(c.info)}" placeholder="ex. - 3 zile tr. școală"></td>
           <td class="num"><b>${lei(c.total)}</b></td>
           <td class="num">${c.sold > 0 ? `<span class="pill bad">${lei(c.sold)}</span>` : '<span class="pill ok">0</span>'}</td>
-          <td class="right" style="white-space:nowrap"><button class="sm" data-print="${s.id}">Notă</button> <button class="sm" data-jpg="${s.id}">JPG</button> <button class="sm" data-pay="${s.id}">Încasează</button></td></tr>`).join('')}
+          <td class="right" style="white-space:nowrap"><button class="sm" data-print="${s.id}">Notă</button> <button class="sm" data-jpg="${s.id}">JPG</button> <button class="sm" data-pay="${s.id}">Încasează</button>${c.platit ? ` <button class="sm danger" data-undo="${s.id}">Anulează plata</button>` : ''}</td></tr>`).join('')}
         ${rows.length ? '' : `<tr><td colspan="20" class="empty">Nu există note pentru această lună. Facturarea în CRM începe cu ${Cal.monthLabel(st().settings.startLuna)} (vezi Setări).</td></tr>`}
         <tfoot><tr><td>Total (${rows.length})</td><td class="num">${tot('absente')}</td><td class="num">${tot('prezente')}</td><td class="num">${lei(tot('taxa'))}</td><td class="num">${lei(tot('masa'))}</td><td class="num">${lei(tot('transport'))}</td><td class="num">${lei(tot('totalOpt'))}</td>${sedOpts.map(() => '<td></td>').join('')}<td class="num">${lei(tot('exceptii'))}</td><td></td><td class="num">${lei(tot('total'))}</td><td class="num">${lei(tot(c => Math.max(0, c.sold)))}</td><td></td></tr></tfoot>
       </table></div>
@@ -664,6 +674,7 @@
     $$('[data-sed]', v).forEach(i => i.onchange = () => { const a = aj(i.dataset.sed); a.sedinte = a.sedinte || {}; a.sedinte[i.dataset.o] = Number(i.value) || 0; Store.save(); routes.note(v); });
     $$('[data-print]', v).forEach(b => b.onclick = () => { const s = Store.student(b.dataset.print); Docs.print(Docs.nota(Billing.calc(s, ui.luna), s)); });
     $$('[data-pay]', v).forEach(b => b.onclick = () => payDialog(b.dataset.pay, ui.luna, () => routes.note(v)));
+    $$('[data-undo]', v).forEach(b => b.onclick = () => undoPay(b.dataset.undo, ui.luna, () => routes.note(v)));
     $('#zov', v).onclick = () => {
       const val = prompt(`Zile lucrătoare calculate automat: ${Cal.workingDays(ui.luna).length}.\nIntroduceți alt număr (gol = automat):`, m.zileOverride || '');
       if (val === null) return;
@@ -712,7 +723,7 @@
         <tr><th>Elev</th><th class="num">Total notă</th><th class="num">Achitat</th><th class="num">Rest</th><th>Stare</th><th></th></tr>
         ${calc.map(c => `<tr><td><a href="#/elev/${c.sid}">${esc(c.nume)}</a></td><td class="num">${lei(c.total)}</td><td class="num">${lei(c.platit)}</td><td class="num">${lei(Math.max(0, c.sold))}</td>
           <td>${c.sold <= 0 ? '<span class="pill ok">achitat</span>' : c.platit ? '<span class="pill warn">parțial</span>' : '<span class="pill bad">neachitat</span>'}${c.penalizare ? ` <span class="muted">+${lei(c.penalizare)} penalizare</span>` : ''}</td>
-          <td class="right">${c.sold > 0 ? `<button class="sm" data-pay="${c.sid}">Încasează</button>` : ''}</td></tr>`).join('')}
+          <td class="right" style="white-space:nowrap">${c.sold > 0 ? `<button class="sm" data-pay="${c.sid}">Încasează</button> ` : ''}${c.platit ? `<button class="sm danger" data-undo="${c.sid}">Anulează plata</button>` : ''}</td></tr>`).join('')}
       </table></div></div>
       ${vechi.length ? `<div class="card"><h2>Restanțe din lunile anterioare</h2><table><tr><th>Elev</th><th>Luna</th><th class="num">Rest</th><th></th></tr>
         ${vechi.map(c => `<tr><td>${esc(c.nume)}</td><td>${Cal.monthLabel(c.luna)}</td><td class="num">${lei(c.sold)}</td><td class="right"><button class="sm" data-payold="${c.sid}|${c.luna}">Încasează</button></td></tr>`).join('')}</table></div>` : ''}
@@ -722,6 +733,7 @@
       </div>`;
     bindMonthPicker(v, () => routes.incasari(v));
     $$('[data-pay]', v).forEach(b => b.onclick = () => payDialog(b.dataset.pay, ui.luna, () => routes.incasari(v)));
+    $$('[data-undo]', v).forEach(b => b.onclick = () => undoPay(b.dataset.undo, ui.luna, () => routes.incasari(v)));
     $$('[data-delp]', v).forEach(b => b.onclick = () => {
       const p = st().plati.find(x => x.id === b.dataset.delp); if (!p) return;
       if (!confirm(`Ștergeți încasarea de ${lei(p.suma)} de la ${(Store.student(p.sid) || {}).nume || '?'}?`)) return;
