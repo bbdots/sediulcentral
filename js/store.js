@@ -33,7 +33,7 @@
         avansReinscriere: 500,
         dataSfarsitContract: '2027-06-30',
       },
-      responsabili: ['Geo', 'Eu', 'Dl Adi', 'Cristina'],
+      responsabili: ['Geo', 'Cristina', 'Dl Adi', 'Domnul Ghe'],
       startLuna: '',            // prima lună facturată în CRM
     },
     optionale: [
@@ -64,7 +64,9 @@
       invatatoare: { nume: '', tel: '' },
       urgenta: { nume: '', tel: '', relatie: '' },
       autorizati: [{ nume: '', tel: '' }, { nume: '', tel: '' }, { nume: '', tel: '' }],
-      cnp: '', dataNasterii: '',
+      cnp: '', dataNasterii: '', cnSerie: '', cnNr: '',
+      semnatar: 0,   // care părinte semnează documentele (0 = părinte 1, 1 = părinte 2)
+      acte: [],      // fișiere încărcate (metadate; conținutul e în IndexedDB)
       medical: { alergii: '', boli: '', tratament: '', ces: '', comportament: '' },
       optionale: {},
       tarif: { tip: 'standard', taxa: 0, masa: true, transport: true, sumaZi: 0 },
@@ -72,7 +74,9 @@
       documente: { fisa: false, contract: false, gdpr: false, regulament: false, nrContract: '', dataContract: '' },
     };
   }
-  function blankParent() { return { nume: '', tel: '', email: '', cnp: '', adresa: '', locMunca: '', functie: '' }; }
+  function blankParent() {
+    return { nume: '', calitate: '', tel: '', email: '', cnp: '', ciSerie: '', ciNr: '', ciEmitent: '', ciData: '', adresa: '', locMunca: '', functie: '' };
+  }
 
   // completează câmpurile lipsă (date importate / versiuni vechi)
   function normalizeStudent(s) {
@@ -89,6 +93,8 @@
     out.tarif = Object.assign({ tip: 'standard', taxa: 0, masa: true, transport: true, sumaZi: 0 }, s.tarif);
     out.documente = Object.assign(newStudent().documente, s.documente);
     out.optionale = s.optionale || {};
+    out.acte = s.acte || [];
+    out.semnatar = Number(s.semnatar) || 0;
     return out;
   }
 
@@ -107,6 +113,16 @@
     state.plati = state.plati || [];
     state.cheltuieli = state.cheltuieli || [];
     if (!state.settings.startLuna) state.settings.startLuna = Cal.currentMonth();
+    // transport: excepții pe zile. transport[data][sid] = { skip: 'absent'|'parinte', resp: 'Nume' }
+    state.transport = state.transport || {};
+    // „Eu” este Cristina; Domnul Ghe e rezerva
+    const R = state.settings.responsabili;
+    state.settings.responsabili = [...new Set(R.map(r => r === 'Eu' ? 'Cristina' : r).concat(R.includes('Domnul Ghe') ? [] : ['Domnul Ghe']))];
+    state.students.forEach(s => {
+      if (s.responsabil === 'Eu') s.responsabil = 'Cristina';
+      if (s.observatii === 'Responsabil secundar: Cristina') s.observatii = '';
+    });
+    Object.keys(state.luni).forEach(l => month(l));
     // la prima deschidere încarcă automat datele inițiale (copii, absențe, opționale), dacă fișierul există
     // sau le actualizează când vine o versiune nouă din Excel (păstrând ce s-a completat în CRM)
     const seed = window.TICPITIC_DATE_INITIALE;
@@ -145,7 +161,11 @@
   function month(luna) {
     if (!state.luni[luna]) state.luni[luna] = {};
     const m = state.luni[luna];
-    m.absente = m.absente || {};
+    m.zile = m.zile || {};          // m.zile[sid][data] = 'P' | 'A'
+    if (m.absente) {                // migrare din versiunea veche (listă de absențe)
+      for (const [sid, list] of Object.entries(m.absente)) for (const d of list) (m.zile[sid] = m.zile[sid] || {})[d] = 'A';
+      delete m.absente;
+    }
     m.absenteNr = m.absenteNr || {};
     m.ajustari = m.ajustari || {};
     m.emise = m.emise || {};
@@ -177,7 +197,7 @@
     }
     for (const [luna, m] of Object.entries(obj.luni || {})) {
       const t = month(luna);
-      for (const f of ['absente', 'absenteNr', 'ajustari', 'emise']) {
+      for (const f of ['zile', 'absenteNr', 'ajustari', 'emise']) {
         for (const [sid, v] of Object.entries(m[f] || {})) t[f][idMap[sid] || sid] = v;
       }
       if (m.zileOverride) t.zileOverride = m.zileOverride;
@@ -189,14 +209,15 @@
     return { adaugati: added, actualizati: updated };
   }
   // Actualizare din Excel: opționalele și tariful vin din tabel (sursa de adevăr);
-  // celelalte câmpuri se completează doar dacă în tabel au valoare, ca să nu se piardă ce s-a scris în CRM.
+  // celelalte câmpuri (contacte, program, transportator) se completează doar dacă sunt goale în CRM,
+  // ca să nu se piardă ce s-a modificat în CRM.
   function mergeFromExcel(ex, s) {
     const fill = (a, b) => {
       for (const k of Object.keys(b)) {
         const v = b[k];
         if (v && typeof v === 'object' && !Array.isArray(v)) { a[k] = a[k] && typeof a[k] === 'object' ? a[k] : {}; fill(a[k], v); }
         else if (Array.isArray(v)) { v.forEach((x, i) => { if (x && typeof x === 'object') { a[k] = a[k] || []; a[k][i] = a[k][i] || {}; fill(a[k][i], x); } }); }
-        else if (v !== '' && v != null && v !== false && !(v === 'Mama' && a[k])) a[k] = v;
+        else if (v !== '' && v != null && v !== false && (a[k] === '' || a[k] == null)) a[k] = v; // completează doar câmpurile goale
       }
     };
     const { id, optionale, tarif, status, dataInscriere, documente, ...rest } = s;

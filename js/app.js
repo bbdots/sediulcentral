@@ -76,12 +76,12 @@
     const dow = new Date().getDay();
     const dkey = ['', 'L', 'Ma', 'Mi', 'J', 'V', ''][dow];
     const preluariAzi = dkey ? elevi.filter(s => s.program[dkey]).length : 0;
-    const absAzi = elevi.filter(s => (Store.month(azi.slice(0, 7)).absente[s.id] || []).includes(azi));
+    const absAzi = elevi.filter(s => ((Store.month(azi.slice(0, 7)).zile[s.id]) || {})[azi] === 'A');
     const docsLipsa = elevi.filter(s => !s.documente.contract || !s.documente.fisa || !s.documente.gdpr);
     const fara = elevi.filter(s => !s.parinti[0].tel);
     const optCount = {};
     elevi.forEach(s => Object.keys(s.optionale).forEach(o => optCount[o] = (optCount[o] || 0) + 1));
-    const closedDays = Cal.monthDays(ui.luna).filter(d => d.closed || d.inchis);
+    const closedDays = Cal.monthDays(ui.luna).filter(d => d.closed);
 
     v.innerHTML = `
       <div class="head"><div><h1>Panou</h1><p class="sub">Situația pe ${Cal.monthLabel(ui.luna)}</p></div>${monthPicker()}</div>
@@ -98,7 +98,7 @@
             <tr><td>Absenți azi (${Cal.fmtDate(azi)})</td><td class="right">${absAzi.length ? absAzi.map(s => esc(s.nume)).join(', ') : '<span class="muted">niciunul marcat</span>'}</td></tr>
             <tr><td>Dosare incomplete (contract / fișă / GDPR)</td><td class="right"><a href="#/documente">${docsLipsa.length} elevi</a></td></tr>
             <tr><td>Fără telefon părinte</td><td class="right">${fara.length ? fara.map(s => `<a href="#/elev/${s.id}">${esc(s.nume)}</a>`).join(', ') : '–'}</td></tr>
-            <tr><td>Zile închise în ${Cal.LUNI[+ui.luna.slice(5) - 1].toLowerCase()}</td><td class="right">${closedDays.length ? closedDays.map(d => `${d.day} (${esc(d.why)})`).join(', ') : '–'}</td></tr>
+            <tr><td>Sărbători legale în ${Cal.LUNI[+ui.luna.slice(5) - 1].toLowerCase()}</td><td class="right">${closedDays.length ? closedDays.map(d => `${d.day} (${esc(d.why)})`).join(', ') : '–'}</td></tr>
           </table>
         </div>
         <div class="card"><h2>Opționale (elevi înscriși)</h2>
@@ -159,7 +159,7 @@
     const c = Billing.calc(s, luna);
     const plati = st().plati.filter(p => p.sid === s.id).sort((a, b) => b.data.localeCompare(a.data));
     const istoric = [];
-    for (let i = -1; i < 12; i++) { const l = Cal.shiftMonth(luna, -i); if (Billing.billable(s, l) && (i >= 0 || st().plati.some(p => p.sid === s.id && p.luna === l))) istoric.push(Billing.calc(s, l)); }
+    for (let i = -1; i < 12; i++) { const l = Cal.shiftMonth(luna, -i); if (Billing.billable(s, l)) istoric.push(Billing.calc(s, l)); }
     const p0 = s.parinti[0], p1 = s.parinti[1];
     const line = (k, val) => `<tr><td class="muted" style="width:40%">${k}</td><td>${val || '<span class="muted">–</span>'}</td></tr>`;
     const telLink = t => t ? `<a href="tel:${esc(t.replace(/[^\d+]/g, ''))}">${esc(t)}</a>` : '';
@@ -193,6 +193,34 @@
           ${line('Dosar', ['fisa', 'contract', 'gdpr', 'regulament'].map(k => `<span class="pill ${s.documente[k] ? 'ok' : 'warn'}">${{ fisa: 'Fișă', contract: 'Contract', gdpr: 'GDPR', regulament: 'Regulament' }[k]}</span>`).join(' ') + (s.documente.nrContract ? ` · Contract nr. ${esc(s.documente.nrContract)}` : ''))}
         </table></div>
       </div>
+      ${(() => {
+        const lips = Docs.missing(s); const sg = Docs.signer(s);
+        return `<div class="card"><div class="row"><h2 style="margin:0">Acte și date pentru documente</h2><span class="spacer"></span>
+          ${lips.length ? `<span class="pill warn">${lips.length} lipsă</span>` : '<span class="pill ok">complet – documentele se completează integral</span>'}</div>
+          <div class="grid g2" style="margin-top:10px">
+            <div><table>
+              ${line('Semnează', sg.nume ? `${esc(sg.nume)}${sg.calitate ? ' (' + esc(sg.calitate) + ')' : ''} – părinte ${(s.semnatar || 0) + 1}` : '')}
+              ${line('CI semnatar', sg.ciSerie || sg.ciNr ? `seria ${esc(sg.ciSerie)} nr. ${esc(sg.ciNr)}${sg.ciEmitent ? ', elib. ' + esc(sg.ciEmitent) : ''}${sg.ciData ? ' la ' + Cal.fmtDate(sg.ciData) : ''}` : '')}
+              ${line('CNP semnatar', sg.cnp ? esc(sg.cnp) + (Docs.cnpInfo(sg.cnp).valid ? '' : ' <span class="pill bad">invalid</span>') : '')}
+              ${line('Domiciliu', esc(sg.adresa))}
+              ${line('CNP copil', s.cnp ? esc(s.cnp) + (Docs.cnpInfo(s.cnp).valid ? '' : ' <span class="pill bad">invalid</span>') : '')}
+              ${line('Data nașterii', Cal.fmtDate(s.dataNasterii))}
+              ${line('Certificat naștere', s.cnSerie || s.cnNr ? `seria ${esc(s.cnSerie)} nr. ${esc(s.cnNr)}` : '')}
+            </table>
+            ${lips.length ? `<p class="muted" style="margin-top:10px"><b>Lipsesc:</b> ${lips.map(esc).join(', ')}.</p>` : ''}</div>
+            <div>
+              <div class="toolbar" style="margin-bottom:8px">
+                <select id="up-tip" style="width:auto">${Object.entries(Fisiere.TIPURI).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
+                <label class="btn primary-btn">Încarcă fișier (poză / PDF)<input type="file" id="up-file" accept="image/*,application/pdf" multiple hidden></label>
+              </div>
+              <div class="acte">${(s.acte || []).length ? s.acte.map(a => `<div class="act">
+                  <div class="thumb" data-thumb="${a.id}">${a.mime === 'application/pdf' ? 'PDF' : ''}</div>
+                  <div class="an"><b>${esc(Fisiere.TIPURI[a.tip] || a.tip)}</b><span class="muted">${esc(a.nume)} · ${Math.round(a.size / 1024)} KB · ${Cal.fmtDate(a.data)}</span></div>
+                  <button class="sm" data-open="${a.id}">Deschide</button><button class="sm danger" data-delact="${a.id}">×</button></div>`).join('')
+                : '<p class="muted">Nu s-a încărcat niciun act. Încărcați CI-ul părintelui care semnează și certificatul de naștere al copilului.</p>'}</div>
+            </div>
+          </div></div>`;
+      })()}
       <div class="card"><div class="row"><h2 style="margin:0">Situație financiară</h2><span class="spacer"></span><button id="pay" class="primary">+ Încasare</button></div>
         <div class="table-wrap" style="margin-top:10px"><table><tr><th>Luna</th><th class="num">Zile</th><th class="num">Absențe</th><th class="num">Total</th><th class="num">Achitat</th><th class="num">Rest</th><th></th></tr>
         ${istoric.map(h => `<tr><td>${Cal.monthLabel(h.luna)}</td><td class="num">${h.zile}</td><td class="num">${h.absente}</td><td class="num">${lei(h.total)}</td><td class="num">${lei(h.platit)}</td>
@@ -205,6 +233,20 @@
           : '<p class="muted">Nicio încasare înregistrată.</p>'}
       </div>`;
     $('#edit', v).onclick = () => editStudent(s);
+    // acte încărcate
+    $('#up-file', v).onchange = async e => {
+      const files = [...e.target.files]; if (!files.length) return;
+      const tip = $('#up-tip', v).value;
+      try { for (const f of files) await Fisiere.add(s, tip, f); toast(`${files.length} fișier(e) încărcat(e)`); }
+      catch (err) { alert('Nu s-a putut salva fișierul: ' + err.message); }
+      routes.elev(v, id);
+    };
+    $$('[data-open]', v).forEach(b => b.onclick = () => Fisiere.open(b.dataset.open));
+    $$('[data-delact]', v).forEach(b => b.onclick = async () => { if (confirm('Ștergeți acest fișier?')) { await Fisiere.remove(s, b.dataset.delact); routes.elev(v, id); } });
+    $$('[data-thumb]', v).forEach(async el => {
+      const url = await Fisiere.thumb(el.dataset.thumb);
+      if (url) { el.style.backgroundImage = `url(${url})`; el.onclick = () => Fisiere.open(el.dataset.thumb); }
+    });
     $$('[data-doc]', v).forEach(b => b.onclick = () => Docs.print(Docs[b.dataset.doc](s)));
     $('#nota', v).onclick = () => Docs.print(Docs.nota(c, s));
     $('#notajpg', v).onclick = () => Imagini.one(s, luna);
@@ -221,14 +263,18 @@
     const inp = (path, label, type = 'text', extra = '') => `<label class="f">${label}<input type="${type}" data-p="${path}" value="${esc(get(s, path) ?? '')}" ${extra}></label>`;
     const ta = (path, label) => `<label class="f">${label}<textarea data-p="${path}">${esc(get(s, path) ?? '')}</textarea></label>`;
     const chk = (path, label) => `<label class="chk"><input type="checkbox" data-p="${path}" ${get(s, path) ? 'checked' : ''}> ${label}</label>`;
-    const parent = i => `<h3>Părinte / tutore ${i + 1}</h3><div class="grid g3">
-      ${inp(`parinti.${i}.nume`, 'Nume și prenume')}${inp(`parinti.${i}.tel`, 'Telefon')}${inp(`parinti.${i}.email`, 'Email', 'email')}
-      ${inp(`parinti.${i}.cnp`, 'CNP')}${inp(`parinti.${i}.locMunca`, 'Loc de muncă')}${inp(`parinti.${i}.functie`, 'Funcție')}</div>
-      <div style="margin-top:10px">${inp(`parinti.${i}.adresa`, 'Adresă domiciliu')}</div>`;
+    const parent = i => `<h3>Părinte / tutore ${i + 1}${s.semnatar === i ? ' · <span class="pill ok">semnează documentele</span>' : ''}</h3><div class="grid g3">
+      ${inp(`parinti.${i}.nume`, 'Nume și prenume')}<label class="f">Calitate<input list="calitate-list" data-p="parinti.${i}.calitate" value="${esc(s.parinti[i].calitate || '')}"></label>${inp(`parinti.${i}.cnp`, 'CNP')}
+      ${inp(`parinti.${i}.ciSerie`, 'CI – seria')}${inp(`parinti.${i}.ciNr`, 'CI – număr')}${inp(`parinti.${i}.ciEmitent`, 'CI – eliberată de')}
+      ${inp(`parinti.${i}.ciData`, 'CI – data eliberării', 'date')}${inp(`parinti.${i}.tel`, 'Telefon')}${inp(`parinti.${i}.email`, 'Email', 'email')}
+      ${inp(`parinti.${i}.locMunca`, 'Loc de muncă')}${inp(`parinti.${i}.functie`, 'Funcție')}</div>
+      <div style="margin-top:10px">${inp(`parinti.${i}.adresa`, 'Domiciliu (ca în CI)')}</div>
+      <datalist id="calitate-list"><option value="mamă"><option value="tată"><option value="tutore legal"></datalist>`;
     const resp = st().settings.responsabili;
     const tabs = {
       general: `<div class="grid g3">${inp('nume', 'Nume și prenume elev', 'text', 'required')}${inp('clasa', 'Clasa')}${inp('scoala', 'Școala')}
-        ${inp('dataNasterii', 'Data nașterii', 'date')}${inp('cnp', 'CNP elev')}${inp('dataInscriere', 'Data înscrierii', 'date')}
+        ${inp('cnp', 'CNP elev (completează și data nașterii)')}${inp('dataNasterii', 'Data nașterii', 'date')}${inp('dataInscriere', 'Data înscrierii', 'date')}
+        ${inp('cnSerie', 'Certificat de naștere – seria')}${inp('cnNr', 'Certificat de naștere – nr.')}
         <label class="f">Status<select data-p="status"><option value="activ">Activ</option><option value="inactiv">Retras</option></select></label></div>
         <div style="margin-top:12px">${ta('observatii', 'Observații')}</div>`,
       program: `<div class="grid g3"><label class="f">Responsabil preluare<input list="resp-list" data-p="responsabil" value="${esc(s.responsabil)}"><datalist id="resp-list">${resp.map(r => `<option value="${esc(r)}">`).join('')}</datalist></label>
@@ -250,17 +296,22 @@
         ${st().optionale.map(o => `<tr><td><input type="checkbox" data-opt="${o.id}" ${s.optionale[o.id] ? 'checked' : ''}></td><td>${esc(o.nume)}</td>
           <td class="muted">${o.pret} lei${o.tip === 'sedinta' ? ' / ședință' : ' / lună'}</td>
           <td><input type="number" data-optpret="${o.id}" placeholder="${o.pret}" value="${s.optionale[o.id] && s.optionale[o.id].pret != null ? s.optionale[o.id].pret : ''}" style="width:120px"></td></tr>`).join('')}</table>`,
-      dosar: `<div>${chk('documente.fisa', 'Fișă de înscriere semnată')}${chk('documente.contract', 'Contract semnat')}${chk('documente.gdpr', 'Acord GDPR semnat')}${chk('documente.regulament', 'Regulament luat la cunoștință')}</div>
+      dosar: `<label class="f" style="max-width:360px;margin-bottom:14px">Cine semnează contractul, fișa și acordul GDPR<select data-p="semnatar" data-num="1">
+          <option value="0">Părinte 1${s.parinti[0].nume ? ' – ' + esc(s.parinti[0].nume) : ''}</option><option value="1">Părinte 2${s.parinti[1].nume ? ' – ' + esc(s.parinti[1].nume) : ''}</option></select></label>
+        <div>${chk('documente.fisa', 'Fișă de înscriere semnată')}${chk('documente.contract', 'Contract semnat')}${chk('documente.gdpr', 'Acord GDPR semnat')}${chk('documente.regulament', 'Regulament luat la cunoștință')}</div>
         <div class="grid g2" style="margin-top:12px">${inp('documente.nrContract', 'Nr. contract')}${inp('documente.dataContract', 'Data contractului', 'date')}</div>`,
     };
-    const names = { general: 'General', program: 'Preluare', contacte: 'Părinți și contacte', medical: 'Medical', tarif: 'Tarif și opționale', dosar: 'Dosar' };
+    const names = { general: 'General', program: 'Preluare', contacte: 'Părinți și contacte', medical: 'Medical', tarif: 'Tarif și opționale', dosar: 'Dosar și semnatar' };
     let cur = 'general';
     function collect(box) {
       $$('[data-p]', box).forEach(el => {
         let val = el.type === 'checkbox' ? el.checked : el.value;
-        if (el.type === 'number') val = el.value === '' ? 0 : Number(el.value);
+        if (el.type === 'number' || el.dataset.num) val = el.value === '' ? 0 : Number(el.value);
         set(s, el.dataset.p, val);
       });
+      // data nașterii din CNP, dacă nu e completată
+      const ci = Docs.cnpInfo(s.cnp);
+      if (ci.valid && !s.dataNasterii) s.dataNasterii = ci.dataNasterii;
       $$('[data-opt]', box).forEach(el => {
         const id = el.dataset.opt;
         const pr = $(`[data-optpret="${id}"]`, box).value;
@@ -275,6 +326,12 @@
         <div class="foot">${s._new ? '' : '<button class="danger" id="del">Șterge elevul</button><span class="spacer"></span>'}<button id="cancel">Renunță</button><button class="primary" id="save">Salvează</button></div>`, box => {
         const sel = $('[data-p=status]', box); if (sel) sel.value = s.status;
         const ts = $('[data-p="tarif.tip"]', box); if (ts) ts.value = s.tarif.tip;
+        const sg = $('[data-p=semnatar]', box); if (sg) sg.value = String(s.semnatar || 0);
+        // avertizare CNP invalid
+        $$('[data-p$="cnp"]', box).forEach(i => {
+          const chk = () => { i.style.borderColor = i.value && !Docs.cnpInfo(i.value).valid ? 'var(--bad)' : ''; i.title = i.style.borderColor ? 'CNP invalid (verificați cifrele)' : ''; };
+          i.oninput = chk; chk();
+        });
         $$('[data-tab]', box).forEach(b => b.onclick = () => { collect(box); cur = b.dataset.tab; draw(); });
         $('#cancel', box).onclick = closeModal;
         const del = $('#del', box);
@@ -321,44 +378,143 @@
     });
   }
 
-  // ---------- PRELUĂRI ----------
-  routes.preluari = (v) => {
-    const dow = new Date().getDay();
-    ui.zi = ui.zi || (['L', 'Ma', 'Mi', 'J', 'V'][dow - 1] || 'L');
-    const elevi = Store.activeStudents();
-    const groups = {};
-    elevi.forEach(s => {
-      const t = s.program[ui.zi];
-      if (!t) return;
-      const r = s.responsabil || 'Nealocat';
-      (groups[r] = groups[r] || []).push(s);
+  // ---------- TRANSPORT (PRELUĂRI) ----------
+  // Programul de bază vine din fișa elevului (transportator + ora pe fiecare zi).
+  // Excepțiile pe zile stau în state.transport[data][sid] = { skip: 'absent'|'parinte', resp: 'Nume' }.
+  function dayKey(date) { return ['', 'L', 'Ma', 'Mi', 'J', 'V', ''][new Date(date + 'T12:00:00').getDay()]; }
+  function mark(sid, date) { return ((Store.month(date.slice(0, 7)).zile[sid]) || {})[date] || ''; }
+  function setMark(sid, date, val) {
+    const m = Store.month(date.slice(0, 7));
+    const z = m.zile[sid] = m.zile[sid] || {};
+    if (val) z[date] = val; else delete z[date];
+    if (!Object.keys(z).length) delete m.zile[sid];
+  }
+  function tex(date, sid) { return ((st().transport[date] || {})[sid]) || {}; }
+  function setTex(date, sid, patch) {
+    const T = st().transport; const day = T[date] = T[date] || {};
+    const o = Object.assign({}, day[sid], patch);
+    Object.keys(o).forEach(k => (o[k] == null || o[k] === '') && delete o[k]);
+    if (Object.keys(o).length) day[sid] = o; else delete day[sid];
+    if (!Object.keys(day).length) delete T[date];
+  }
+  function routeFor(date) {
+    const dk = dayKey(date);
+    const out = [];
+    if (!dk || Cal.isLegal(date)) return out;
+    Store.activeStudents().forEach(s => {
+      const ora = s.program[dk];
+      if (!ora) return;
+      const o = tex(date, s.id);
+      const skip = o.skip || (mark(s.id, date) === 'A' ? 'absent' : '');
+      out.push({ s, ora, resp: o.resp || s.responsabil || 'Nealocat', mutat: !!o.resp && o.resp !== s.responsabil, skip });
     });
-    const absentToday = new Set();
-    // dacă ziua selectată e în săptămâna curentă, marcăm absenții deja trecuți în grilă
-    const ref = new Date(); const delta = DAYS.indexOf(ui.zi) + 1 - ref.getDay();
-    const dt = new Date(ref); dt.setDate(ref.getDate() + delta); const dIso = Cal.iso(dt);
-    elevi.forEach(s => { if ((Store.month(dIso.slice(0, 7)).absente[s.id] || []).includes(dIso)) absentToday.add(s.id); });
-    const fara = elevi.filter(s => !DAYS.some(d => s.program[d]));
+    return out;
+  }
+
+  routes.preluari = (v) => {
+    ui.sapt = ui.sapt || Cal.monday(Cal.today());
+    const days = Cal.weekDays(ui.sapt);
+    if (!ui.ziT || !days.includes(ui.ziT)) ui.ziT = days.includes(Cal.today()) ? Cal.today() : days[0];
+    const date = ui.ziT, legal = Cal.isLegal(date);
+    const route = routeFor(date);
+    const activ = route.filter(r => !r.skip), scosi = route.filter(r => r.skip);
+    const resp = [...new Set(st().settings.responsabili.concat(activ.map(r => r.resp)))];
+    const others = r => resp.filter(x => x !== r);
+    const zi = d => DAY_NAMES[dayKey(d)];
     v.innerHTML = `
-      <div class="head"><div><h1>Preluări de la școală</h1><p class="sub">${DAY_NAMES[ui.zi]}, ${Cal.fmtDate(dIso)} · grupat pe responsabil, apoi pe școală și oră</p></div>
-        <div class="toolbar">${DAYS.map(d => `<button data-zi="${d}" class="${d === ui.zi ? 'primary' : ''}">${DAY_NAMES[d]}</button>`).join('')}<button id="print">Tipărește</button></div></div>
-      <div class="board">${Object.keys(groups).sort().map(r => {
-        const list = groups[r].sort((a, b) => (a.program[ui.zi] || '').localeCompare(b.program[ui.zi] || '') || a.scoala.localeCompare(b.scoala));
+      <div class="head"><div><h1>Transport de la școală</h1>
+        <p class="sub">Săptămâna ${Cal.fmtDate(days[0])} – ${Cal.fmtDate(days[4])} · programul de bază e în fișa fiecărui copil; aici faceți excepțiile pe zile</p></div>
+        <div class="toolbar"><button data-w="-7">‹ Săpt. anterioară</button><button data-w="0">Săptămâna curentă</button><button data-w="7">Săpt. următoare ›</button><button id="print">Tipărește ziua</button></div></div>
+      <div class="week">${days.map(d => {
+        const L = Cal.isLegal(d); const r = routeFor(d);
+        const n = r.filter(x => !x.skip).length, sk = r.filter(x => x.skip).length, mv = r.filter(x => x.mutat && !x.skip).length;
+        return `<button class="wday ${d === date ? 'on' : ''} ${L ? 'legal' : ''}" data-zi="${d}"><b>${zi(d)}</b><span>${Cal.fmtDate(d).slice(0, 5)}</span>
+          <small>${L ? 'Liber legal' : `${n} copii${sk ? ` · ${sk} scoși` : ''}${mv ? ` · ${mv} mutați` : ''}`}</small></button>`;
+      }).join('')}</div>
+      ${legal ? `<div class="empty card">${zi(date)} ${Cal.fmtDate(date)} este zi liberă legală (${esc(legal)}). Nu există transport.</div>` : `
+      <div class="board">${resp.map(r => {
+        const list = activ.filter(x => x.resp === r).sort((a, b) => a.ora.localeCompare(b.ora) || a.s.nume.localeCompare(b.s.nume, 'ro'));
         const bySchool = {};
-        list.forEach(s => (bySchool[s.scoala || '–'] = bySchool[s.scoala || '–'] || []).push(s));
-        return `<div class="card"><h2><span>${esc(r)}</span><span class="muted">${list.length} copii</span></h2>
-          ${Object.entries(bySchool).map(([sc, l]) => `<h3>${esc(sc)}${l[0].adresaPreluare ? ' · ' + esc(l[0].adresaPreluare) : ''}</h3>
-            <table>${l.map(s => `<tr${absentToday.has(s.id) ? ' style="opacity:.45;text-decoration:line-through"' : ''}><td class="time" style="width:60px">${esc(s.program[ui.zi])}</td>
-              <td><a href="#/elev/${s.id}">${esc(s.nume)}</a> <span class="muted">${esc(s.clasa)}</span></td>
-              <td class="right muted">${s.invatatoare.tel ? `<a href="tel:${esc(s.invatatoare.tel.replace(/[^\d+]/g, ''))}" title="${esc(s.invatatoare.nume)}">înv.</a>` : ''}</td></tr>`).join('')}</table>`).join('')}
+        list.forEach(x => (bySchool[x.s.scoala || '–'] = bySchool[x.s.scoala || '–'] || []).push(x));
+        const opts = others(r).map(o => `<option value="${esc(o)}">${esc(o)}</option>`).join('');
+        return `<div class="card route"><h2><span>${esc(r)}</span><span class="muted">${list.length} copii</span></h2>
+          ${Object.entries(bySchool).map(([sc, l]) => `<div class="school"><div class="school-h"><b>${esc(sc)}</b>${l[0].s.adresaPreluare ? `<span class="muted"> · ${esc(l[0].s.adresaPreluare)}</span>` : ''}
+              <select class="mv-school" data-from="${esc(r)}" data-school="${esc(sc)}"><option value="">Mută școala la…</option>${opts}</select></div>
+            ${l.map(x => `<div class="kid"><span class="time">${esc(x.ora)}</span>
+              <span class="kn"><a href="#/elev/${x.s.id}">${esc(x.s.nume)}</a> <span class="muted">${esc(x.s.clasa)}</span>${x.mutat ? ` <span class="pill warn" title="de obicei: ${esc(x.s.responsabil)}">mutat</span>` : ''}</span>
+              <span class="ka"><select class="mv-kid" data-sid="${x.s.id}" title="Mută copilul la alt transportator"><option value="">Mută…</option>${opts}${x.mutat ? `<option value="__back">↩ înapoi la ${esc(x.s.responsabil)}</option>` : ''}</select>
+              <button class="sm" data-skip="absent" data-sid="${x.s.id}" title="Nu e la școală azi – se scoate din traseu și se trece absent">Absent</button>
+              <button class="sm" data-skip="parinte" data-sid="${x.s.id}" title="Îl ia părintele – se scoate doar din traseu">Părinte</button></span></div>`).join('')}</div>`).join('') || '<p class="muted">Niciun copil pe traseu.</p>'}
         </div>`;
-      }).join('') || '<div class="empty">Nicio preluare în această zi.</div>'}</div>
-      ${fara.length ? `<div class="card"><h2>Elevi fără program de preluare</h2><p>${fara.map(s => `<a href="#/elev/${s.id}">${esc(s.nume)}</a>`).join(', ')}</p></div>` : ''}`;
-    $$('[data-zi]', v).forEach(b => b.onclick = () => { ui.zi = b.dataset.zi; routes.preluari(v); });
-    $('#print', v).onclick = () => {
-      const html = `<div style="font-family:system-ui"><h2>Preluări – ${DAY_NAMES[ui.zi]} ${Cal.fmtDate(dIso)}</h2>` + Object.keys(groups).sort().map(r =>
-        `<h3>${esc(r)}</h3><table border="1" cellspacing="0" cellpadding="4" style="width:100%;border-collapse:collapse;margin-bottom:12px"><tr><th>Ora</th><th>Elev</th><th>Clasa</th><th>Școala</th><th>Învățătoare</th><th>Părinte</th></tr>` +
-        groups[r].sort((a, b) => (a.program[ui.zi]).localeCompare(b.program[ui.zi])).map(s => `<tr><td>${esc(s.program[ui.zi])}</td><td>${esc(s.nume)}</td><td>${esc(s.clasa)}</td><td>${esc(s.scoala)}</td><td>${esc(s.invatatoare.nume)} ${esc(s.invatatoare.tel)}</td><td>${esc(s.parinti[0].tel)}</td></tr>`).join('') + '</table>').join('') + '</div>';
+      }).join('')}</div>
+      <div class="card"><h2>Scoși din traseu – ${zi(date)} ${Cal.fmtDate(date)}</h2>
+        ${scosi.length ? `<table>${scosi.map(x => `<tr><td><a href="#/elev/${x.s.id}">${esc(x.s.nume)}</a> <span class="muted">${esc(x.s.scoala)} · ${esc(x.ora)} · ${esc(x.resp)}</span></td>
+          <td>${x.skip === 'absent' ? '<span class="pill bad">absent</span>' : '<span class="pill">îl ia părintele</span>'}</td>
+          <td class="right"><button class="sm" data-back="${x.s.id}">Repune în traseu</button></td></tr>`).join('')}</table>` : '<p class="muted">Niciun copil scos.</p>'}
+      </div>`}`;
+
+    $$('[data-w]', v).forEach(b => b.onclick = () => { const n = +b.dataset.w; ui.sapt = n ? Cal.shiftDays(ui.sapt, n) : Cal.monday(Cal.today()); ui.ziT = null; routes.preluari(v); });
+    $$('[data-zi]', v).forEach(b => b.onclick = () => { ui.ziT = b.dataset.zi; routes.preluari(v); });
+    const rerender = () => { Store.save(); routes.preluari(v); };
+    $$('[data-skip]', v).forEach(b => b.onclick = () => {
+      const sid = b.dataset.sid, why = b.dataset.skip;
+      setTex(date, sid, { skip: why });
+      if (why === 'absent') setMark(sid, date, 'A');
+      toast(why === 'absent' ? 'Scos din traseu și trecut absent' : 'Scos din traseu (îl ia părintele)');
+      rerender();
+    });
+    $$('[data-back]', v).forEach(b => b.onclick = () => {
+      const sid = b.dataset.back;
+      if (tex(date, sid).skip === 'absent' || mark(sid, date) === 'A') setMark(sid, date, '');
+      setTex(date, sid, { skip: null });
+      rerender();
+    });
+    // mutări: doar ziua / toată săptămâna / permanent
+    function moveDialog(title, sids, to) {
+      modal(`<h2>${title}</h2>
+        <p>La <b>${esc(to)}</b>. Pentru ce perioadă?</p>
+        <div style="display:grid;gap:8px;margin-top:8px">
+          <label class="chk"><input type="radio" name="sc" value="zi" checked> Doar ${zi(date)}, ${Cal.fmtDate(date)}</label>
+          <label class="chk"><input type="radio" name="sc" value="sapt"> Toată săptămâna ${Cal.fmtDate(days[0])} – ${Cal.fmtDate(days[4])}</label>
+          <label class="chk"><input type="radio" name="sc" value="perm"> Permanent (schimbă transportatorul din fișa copilului)</label>
+        </div>
+        <div class="foot"><button id="cancel">Renunță</button><button class="primary" id="ok">Mută</button></div>`, box => {
+        $('#cancel', box).onclick = () => { closeModal(); routes.preluari(v); };
+        $('#ok', box).onclick = () => {
+          const sc = $('input[name=sc]:checked', box).value;
+          sids.forEach(sid => {
+            const s = Store.student(sid);
+            if (sc === 'perm') {
+              s.responsabil = to;
+              // de acum înainte: curăță mutările temporare din zilele următoare
+              Object.keys(st().transport).filter(d => d >= date).forEach(d => setTex(d, sid, { resp: null }));
+            } else {
+              (sc === 'sapt' ? days : [date]).forEach(d => setTex(d, sid, { resp: to === s.responsabil ? null : to }));
+            }
+          });
+          closeModal(); toast('Mutare salvată'); rerender();
+        };
+      });
+    }
+    $$('.mv-kid', v).forEach(sel => sel.onchange = () => {
+      const sid = sel.dataset.sid, s = Store.student(sid);
+      if (!sel.value) return;
+      if (sel.value === '__back') { setTex(date, sid, { resp: null }); return rerender(); }
+      moveDialog(`Mută ${esc(s.nume)}`, [sid], sel.value);
+    });
+    $$('.mv-school', v).forEach(sel => sel.onchange = () => {
+      if (!sel.value) return;
+      const sids = activ.filter(x => x.resp === sel.dataset.from && (x.s.scoala || '–') === sel.dataset.school).map(x => x.s.id);
+      moveDialog(`Mută școala ${esc(sel.dataset.school)} (${sids.length} copii) de la ${esc(sel.dataset.from)}`, sids, sel.value);
+    });
+    const pr = $('#print', v);
+    if (pr) pr.onclick = () => {
+      const html = `<div style="font-family:system-ui"><h2>Transport – ${zi(date)} ${Cal.fmtDate(date)}</h2>` + resp.map(r => {
+        const l = activ.filter(x => x.resp === r).sort((a, b) => a.ora.localeCompare(b.ora));
+        if (!l.length) return '';
+        return `<h3>${esc(r)} (${l.length})</h3><table border="1" cellspacing="0" cellpadding="4" style="width:100%;border-collapse:collapse;margin-bottom:12px"><tr><th>Ora</th><th>Elev</th><th>Clasa</th><th>Școala</th><th>Învățătoare</th><th>Părinte</th></tr>` +
+          l.map(x => `<tr><td>${esc(x.ora)}</td><td>${esc(x.s.nume)}</td><td>${esc(x.s.clasa)}</td><td>${esc(x.s.scoala)}</td><td>${esc(x.s.invatatoare.nume)} ${esc(x.s.invatatoare.tel)}</td><td>${esc(x.s.parinti[0].tel)}</td></tr>`).join('') + '</table>';
+      }).join('') + (scosi.length ? `<p><b>Nu se preiau:</b> ${scosi.map(x => esc(x.s.nume) + (x.skip === 'absent' ? ' (absent)' : ' (părinte)')).join(', ')}</p>` : '') + '</div>';
       Docs.print(html);
     };
   };
@@ -368,37 +524,53 @@
     const days = Cal.monthDays(ui.luna);
     const m = Store.month(ui.luna);
     const elevi = Store.activeStudents();
-    const zile = Billing.zileLucratoare(ui.luna);
     v.innerHTML = `
-      <div class="head"><div><h1>Prezență și absențe</h1><p class="sub">Click pe o zi = absent (roșu). Gri = sărbătoare legală (nu e zi lucrătoare). Portocaliu „Î” = afterschool închis (vacanță, punte etc.), absență automată pentru toți. Absențele din ${Cal.monthName(ui.luna)} se scad din nota pe ${Cal.monthName(Cal.shiftMonth(ui.luna, 1))}.</p></div>
+      <div class="head"><div><h1>Prezență și absențe</h1>
+        <p class="sub">Click pe căsuță: 1× <b>P</b> prezent · 2× <b>A</b> absent · 3× se șterge. <b>L</b> = zi liberă legală (nu se poate edita).
+        Click pe data din capul coloanei = P pentru toți cei necompletați. Absențele din ${Cal.monthName(ui.luna)} se scad din nota pe ${Cal.monthName(Cal.shiftMonth(ui.luna, 1))}.</p></div>
         <div class="toolbar">${monthPicker()}<button id="exp">Export CSV</button></div></div>
       <div class="table-wrap att"><table>
-        <tr><th>Elev</th>${days.map(d => `<th class="${d.closed ? 'wk' : ''}" title="${esc(d.why)}">${d.day}<span class="d">${Cal.ZILE[d.dow]}</span></th>`).join('')}<th class="num">Abs.</th></tr>
+        <tr><th>Elev</th>${days.map(d => d.closed ? `<th class="wk" title="${esc(d.why)}">${d.day}<span class="d">${Cal.ZILE[d.dow]}</span></th>`
+          : `<th><button class="dayfill" data-fill="${d.date}" title="Marchează P pentru toți necompletații">${d.day}<span class="d">${Cal.ZILE[d.dow]}</span></button></th>`).join('')}
+          <th class="num">P</th><th class="num">A</th></tr>
         ${elevi.map(s => {
-          const list = new Set(m.absente[s.id] || []);
+          const z = m.zile[s.id] || {};
           const nr = Billing.absences(s.id, ui.luna);
-          return `<tr><td><a href="#/elev/${s.id}">${esc(s.nume)}</a></td>${days.map(d => d.closed ? `<td style="background:#f1efea"></td>` : d.inchis ? `<td title="${esc(d.why)}"><span class="cell shut">Î</span></td>` :
-            `<td><button class="cell ${list.has(d.date) ? 'abs' : ''}" data-s="${s.id}" data-d="${d.date}">${list.has(d.date) ? 'A' : ''}</button></td>`).join('')}
-            <td class="num"><input type="number" min="0" data-nr="${s.id}" value="${nr.manual}" style="width:56px;padding:3px 5px" title="${nr.sursa === 'număr' ? 'Număr introdus manual' : 'Calculat din grilă'}" ${list.size ? 'disabled' : ''}>${nr.auto ? ` <span class="muted" title="zile cu afterschool închis">+${nr.auto} Î</span>` : ''}</td>
-            </tr>`;
+          const nP = Object.values(z).filter(x => x === 'P').length;
+          return `<tr><td><a href="#/elev/${s.id}">${esc(s.nume)}</a></td>${days.map(d => d.closed ? `<td><span class="cell legal" title="${esc(d.why)}">L</span></td>` :
+            `<td><button class="cell ${z[d.date] === 'A' ? 'abs' : z[d.date] === 'P' ? 'pres' : ''}" data-s="${s.id}" data-d="${d.date}">${z[d.date] || ''}</button></td>`).join('')}
+            <td class="num">${nP}</td>
+            <td class="num">${Object.keys(z).length ? `<b>${nr.nr}</b>` : `<input type="number" min="0" data-nr="${s.id}" value="${m.absenteNr[s.id] ?? ''}" placeholder="0" style="width:56px;padding:3px 5px" title="Număr de absențe introdus manual (dacă nu se completează grila)">`}</td></tr>`;
         }).join('') || `<tr><td class="empty" colspan="${days.length + 3}">Niciun elev activ.</td></tr>`}
       </table></div>
-      <p class="muted">Dacă nu țineți evidența pe zile, puteți scrie direct numărul de absențe în coloana „Abs.” (se dezactivează automat când marcați zile în grilă).</p>`;
+      <p class="muted">Dacă nu completați grila pentru un copil, puteți scrie direct numărul de absențe în coloana „A”.</p>`;
     bindMonthPicker(v, () => routes.prezenta(v));
-    $$('.cell', v).forEach(b => b.onclick = () => {
-      const arr = m.absente[b.dataset.s] = m.absente[b.dataset.s] || [];
-      const i = arr.indexOf(b.dataset.d);
-      if (i >= 0) arr.splice(i, 1); else arr.push(b.dataset.d);
-      if (!arr.length) delete m.absente[b.dataset.s];
-      Store.save(); routes.prezenta(v);
+    const cycle = { '': 'P', P: 'A', A: '' };
+    $$('button.cell', v).forEach(b => b.onclick = () => {
+      const z = m.zile[b.dataset.s] || {};
+      const next = cycle[z[b.dataset.d] || ''];
+      setMark(b.dataset.s, b.dataset.d, next);
+      Store.save();
+      // actualizare pe loc, fără redesenarea întregului tabel
+      b.textContent = next; b.className = 'cell ' + (next === 'A' ? 'abs' : next === 'P' ? 'pres' : '');
+      const row = b.closest('tr'); const zz = m.zile[b.dataset.s] || {};
+      const cells = row.querySelectorAll('td.num');
+      cells[0].textContent = Object.values(zz).filter(x => x === 'P').length;
+      cells[1].innerHTML = Object.keys(zz).length ? `<b>${Object.values(zz).filter(x => x === 'A').length}</b>` : '';
+      if (!Object.keys(zz).length) routes.prezenta(v);
+    });
+    $$('[data-fill]', v).forEach(b => b.onclick = () => {
+      const d = b.dataset.fill; let n = 0;
+      elevi.forEach(s => { if (!mark(s.id, d)) { setMark(s.id, d, 'P'); n++; } });
+      Store.save(); routes.prezenta(v); toast(`${n} copii marcați prezenți pe ${Cal.fmtDate(d)}`);
     });
     $$('[data-nr]', v).forEach(i => i.onchange = () => {
       if (i.value === '') delete m.absenteNr[i.dataset.nr]; else m.absenteNr[i.dataset.nr] = Number(i.value);
       Store.save(); routes.prezenta(v);
     });
     $('#exp', v).onclick = () => {
-      const rows = [['Elev', ...days.map(d => d.day), 'Absențe (incl. zile închise)']];
-      elevi.forEach(s => { const l = new Set(m.absente[s.id] || []); const n = Billing.absences(s.id, ui.luna).nr; rows.push([s.nume, ...days.map(d => d.closed ? '-' : d.inchis ? 'Î' : l.has(d.date) ? 'A' : ''), n]); });
+      const rows = [['Elev', ...days.map(d => d.day), 'Prezențe', 'Absențe']];
+      elevi.forEach(s => { const z = m.zile[s.id] || {}; rows.push([s.nume, ...days.map(d => d.closed ? 'L' : z[d.date] || ''), Object.values(z).filter(x => x === 'P').length, Billing.absences(s.id, ui.luna).nr]); });
       download(`prezenta-${ui.luna}.csv`, csv(rows), 'text/csv');
     };
   };
@@ -599,12 +771,13 @@
     const k = ['fisa', 'contract', 'gdpr', 'regulament'];
     const lbl = { fisa: 'Fișă înscriere', contract: 'Contract', gdpr: 'Acord GDPR', regulament: 'Regulament' };
     v.innerHTML = `
-      <div class="head"><div><h1>Documente</h1><p class="sub">Dosarul fiecărui elev. Bifați ce e semnat; generați documentele precompletate cu datele din CRM.</p></div>
+      <div class="head"><div><h1>Documente</h1><p class="sub">Dosarul fiecărui elev. Documentele se completează automat cu datele copilului și ale părintelui care semnează (inclusiv CI și CNP). Coloana „Date pentru completare” arată ce mai trebuie introdus în fișa elevului.</p></div>
         <div class="toolbar"><button data-blank="fisa">Fișă goală</button><button data-blank="contract">Contract gol</button><button data-blank="gdpr">GDPR gol</button></div></div>
-      <div class="table-wrap"><table><tr><th>Elev</th>${k.map(x => `<th style="text-align:center">${lbl[x]}</th>`).join('')}<th>Nr. contract</th><th>Generează</th></tr>
-        ${elevi.map(s => `<tr><td><a href="#/elev/${s.id}">${esc(s.nume)}</a></td>${k.map(x => `<td style="text-align:center"><input type="checkbox" data-s="${s.id}" data-k="${x}" ${s.documente[x] ? 'checked' : ''}></td>`).join('')}
+      <div class="table-wrap"><table><tr><th>Elev</th>${k.map(x => `<th style="text-align:center">${lbl[x]}</th>`).join('')}<th>Date pentru completare</th><th>Nr. contract</th><th>Generează</th></tr>
+        ${elevi.map(s => { const lips = Docs.missing(s); return `<tr><td><a href="#/elev/${s.id}">${esc(s.nume)}</a></td>${k.map(x => `<td style="text-align:center"><input type="checkbox" data-s="${s.id}" data-k="${x}" ${s.documente[x] ? 'checked' : ''}></td>`).join('')}
+          <td>${lips.length ? `<span class="pill warn" title="Lipsesc: ${esc(lips.join(', '))}">${lips.length} lipsă</span> <span class="muted" style="font-size:12px">${esc(lips.slice(0, 3).join(', '))}${lips.length > 3 ? '…' : ''}</span>` : '<span class="pill ok">complet</span>'}</td>
           <td>${esc(s.documente.nrContract)}${s.documente.dataContract ? ' / ' + Cal.fmtDate(s.documente.dataContract) : ''}</td>
-          <td style="white-space:nowrap"><button class="sm" data-g="fisa|${s.id}">Fișă</button> <button class="sm" data-g="contract|${s.id}">Contract</button> <button class="sm" data-g="gdpr|${s.id}">GDPR</button></td></tr>`).join('')}
+          <td style="white-space:nowrap"><button class="sm" data-g="fisa|${s.id}">Fișă</button> <button class="sm" data-g="contract|${s.id}">Contract</button> <button class="sm" data-g="gdpr|${s.id}">GDPR</button></td></tr>`; }).join('')}
       </table></div>
       <p class="muted">Datele firmei (sediu, punct de lucru, CUI, administrator) se iau din <a href="#/setari">Setări</a>. Documentele se pot salva ca PDF din fereastra de tipărire.</p>`;
     $$('input[data-k]', v).forEach(cb => cb.onchange = () => { Store.student(cb.dataset.s).documente[cb.dataset.k] = cb.checked; Store.save(); });
@@ -645,14 +818,20 @@
       S.responsabili = $('#resp', v).value.split(',').map(x => x.trim()).filter(Boolean);
       Store.save(); toast('Setări salvate');
     };
-    $('#bk', v).onclick = () => download(`tic-pitic-backup-${Cal.today()}.json`, Store.exportData(), 'application/json');
+    // backup-ul conține și fișierele încărcate (CI, certificate) ca să poată fi mutat pe alt calculator
+    $('#bk', v).onclick = async () => {
+      const data = JSON.parse(Store.exportData());
+      data.fisiere = await Fisiere.exportAll();
+      download(`tic-pitic-backup-${Cal.today()}.json`, JSON.stringify(data), 'application/json');
+    };
     const readFile = (input, mode) => {
       const file = input.files[0]; if (!file) return;
       const r = new FileReader();
-      r.onload = () => {
+      r.onload = async () => {
         try {
           const obj = JSON.parse(r.result);
           if (mode === 'replace' && !confirm('Restaurarea înlocuiește TOATE datele curente cu cele din backup. Continuați?')) return;
+          if (obj.fisiere) { await Fisiere.importAll(obj.fisiere); delete obj.fisiere; }
           const res = Store.importData(obj, mode);
           toast(mode === 'replace' ? 'Backup restaurat' : `Import: ${res.adaugati} elevi noi, ${res.actualizati} actualizați`);
           render();

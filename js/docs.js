@@ -66,10 +66,47 @@
     </div>`;
   }
 
+  // părintele care semnează documentele
+  function signer(s) { return s.parinti[s.semnatar || 0] || s.parinti[0] || {}; }
+
+  // CNP românesc: verificare cifră de control + data nașterii
+  function cnpInfo(cnp) {
+    cnp = String(cnp || '').trim();
+    if (!/^\d{13}$/.test(cnp)) return { valid: false };
+    const k = '279146358279'; let sum = 0;
+    for (let i = 0; i < 12; i++) sum += +cnp[i] * +k[i];
+    let c = sum % 11; if (c === 10) c = 1;
+    const sec = +cnp[0], yy = cnp.slice(1, 3), mm = cnp.slice(3, 5), dd = cnp.slice(5, 7);
+    const sec2 = { 1: '19', 2: '19', 3: '18', 4: '18', 5: '20', 6: '20' }[sec];
+    return { valid: c === +cnp[12], dataNasterii: sec2 ? `${sec2}${yy}-${mm}-${dd}` : '' };
+  }
+
+  // ce lipsește ca documentele să iasă complet completate
+  function missing(s) {
+    const p = signer(s), out = [];
+    const need = (v, label) => { if (!String(v || '').trim()) out.push(label); };
+    need(s.nume, 'nume copil'); need(s.cnp, 'CNP copil'); need(s.dataNasterii, 'data nașterii copil');
+    need(s.clasa, 'clasa'); need(s.scoala, 'școala');
+    if (s.cnp && !cnpInfo(s.cnp).valid) out.push('CNP copil invalid');
+    const ps = `părinte semnatar (${(s.semnatar || 0) + 1})`;
+    need(p.nume, `nume ${ps}`); need(p.cnp, `CNP ${ps}`); need(p.ciSerie, `serie CI ${ps}`); need(p.ciNr, `nr. CI ${ps}`);
+    need(p.adresa, `domiciliu ${ps}`); need(p.tel, `telefon ${ps}`); need(p.email, `email ${ps}`);
+    if (p.cnp && !cnpInfo(p.cnp).valid) out.push(`CNP ${ps} invalid`);
+    need(s.urgenta.nume, 'contact de urgență'); need(s.urgenta.tel, 'telefon contact de urgență');
+    need(s.invatatoare.nume, 'învățătoare'); need(s.invatatoare.tel, 'telefon învățătoare');
+    if (!s.autorizati.some(a => a.nume)) out.push('persoane autorizate să preia copilul');
+    need(s.documente.nrContract, 'nr. contract'); need(s.documente.dataContract, 'data contractului');
+    const acte = (s.acte || []).map(a => a.tip);
+    if (!acte.includes('ci_p' + ((s.semnatar || 0) + 1))) out.push(`copie CI ${ps}`);
+    if (!acte.includes('cn')) out.push('copie certificat de naștere');
+    return out;
+  }
+
   function fisa(s) {
     const p = s.parinti;
-    const par = (x, i) => `<p><b>Părinte ${i} / Tutore ${i}</b><br>
+    const par = (x, i) => `<p><b>Părinte ${i} / Tutore ${i}</b>${x.calitate ? ` (${esc(x.calitate)})` : ''}<br>
       Nume și prenume: ${fill(x.nume, 260)} CNP: ${fill(x.cnp, 160)}<br>
+      ${x.ciSerie || x.ciNr ? `CI seria ${fill(x.ciSerie, 40)} nr. ${fill(x.ciNr, 80)}${x.ciEmitent ? `, eliberată de ${esc(x.ciEmitent)}` : ''}${x.ciData ? ` la ${esc(Cal.fmtDate(x.ciData))}` : ''}<br>` : ''}
       Telefon: ${fill(x.tel)} Email: ${fill(x.email, 200)}<br>Adresă domiciliu: ${fill(x.adresa, 400)}<br>
       Loc de muncă: ${fill(x.locMunca, 220)} Funcție: ${fill(x.functie)}</p>`;
     const m = s.medical;
@@ -101,7 +138,7 @@
   }
 
   function contract(s) {
-    const f = F(), t = T(), p = s.parinti[0] || {}, d = s.documente;
+    const f = F(), t = T(), p = signer(s), d = s.documente;
     const sf = Cal.fmtDate(t.dataSfarsitContract);
     const sec = (title, body) => `<h2>${title}</h2>${body}`;
     return `<div class="doc">${header()}
@@ -110,7 +147,7 @@
       <p>${esc(f.denumire)}, cu sediul social în ${esc(f.sediu)}, înregistrată la Registrul Comerțului sub nr. ${esc(f.regCom)}, având CUI ${esc(f.cui)},
       reprezentată legal prin administrator ${esc(f.administrator)}, având punct de lucru în ${esc(f.punctLucru)}, unde se desfășoară activitatea afterschool-ului „Tic Pitic”, denumită în continuare „Prestatorul”,</p>
       <p>și</p>
-      <p>${fill(p.nume, 260)}, domiciliat(ă) în ${fill(p.adresa, 380)}, identificat(ă) cu CI seria ${fill('', 50)} nr. ${fill('', 90)}, CNP ${fill(p.cnp, 160)},
+      <p>${fill(p.nume, 260)}, domiciliat(ă) în ${fill(p.adresa, 380)}, identificat(ă) cu CI seria ${fill(p.ciSerie, 50)} nr. ${fill(p.ciNr, 90)}, CNP ${fill(p.cnp, 160)},
       în calitate de reprezentant legal al minorului ${fill(s.nume, 240)}, denumit(ă) în continuare „Beneficiarul”.</p>
       <p>Părțile convin să încheie prezentul contract cu respectarea prevederilor legale în vigoare.</p>
       ${sec('I. DEFINIȚII', `<p>Prestator – entitatea juridică ce furnizează servicii educaționale de tip afterschool în baza prezentului contract.<br>
@@ -148,7 +185,7 @@
   }
 
   function gdpr(s) {
-    const f = F(), p = s.parinti[0] || {};
+    const f = F(), p = signer(s);
     return `<div class="doc">${header()}
       <h1>Formular de Consimțământ pentru Prelucrarea Datelor cu Caracter Personal și Acord privind Utilizarea Imaginilor</h1>
       <p>Subsemnatul/Subsemnata, ${fill(p.nume, 260)}, cu domiciliul în ${fill(p.adresa, 360)}, având CNP ${fill(p.cnp, 160)}, telefon ${fill(p.tel)}, email ${fill(p.email, 200)},
@@ -170,5 +207,5 @@
     setTimeout(() => window.print(), 50);
   }
 
-  window.Docs = { nota, nrNota, fisa, contract, gdpr, print, esc };
+  window.Docs = { nota, nrNota, fisa, contract, gdpr, print, esc, signer, cnpInfo, missing };
 })();

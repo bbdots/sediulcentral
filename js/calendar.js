@@ -30,47 +30,31 @@
     return m;
   }
 
-  // Zile în care afterschool-ul e închis conform contractului, dar NU sunt libere legal:
-  // rămân zile lucrătoare la calcul și se trec automat ca absențe pentru toți copiii (se scad luna următoare).
-  function shutDays(y) {
-    const legal = legalDays(y);
-    const m = new Map();
-    const add = (d, why) => { const k = typeof d === 'string' ? d : iso(d); if (!legal.has(k)) m.set(k, why); };
-    add(addDays(orthodoxEaster(y), 2), 'A treia zi de Paște');
-    for (let d = 24; d <= 31; d++) add(`${y}-12-${d}`, 'Vacanța de iarnă');
-    for (let d = 25; d <= 31; d++) add(`${y}-08-${d}`, 'Igienizare spațiu');
-    // punți: sărbătoare marți -> și lunea, joi -> și vinerea
-    for (const k of legal.keys()) {
-      const d = new Date(k + 'T12:00:00');
-      if (d.getDay() === 2) add(addDays(d, -1), 'Punte');
-      if (d.getDay() === 4) add(addDays(d, 1), 'Punte');
-    }
-    return m;
-  }
-
-  const cache = {}, cacheShut = {};
-  function legalDays(y) { return cache[y] || (cache[y] = closedDays(y)); }
-  const closed = legalDays;
-  function shut(y) { return cacheShut[y] || (cacheShut[y] = shutDays(y)); }
+  const cache = {};
+  function closed(y) { return cache[y] || (cache[y] = closedDays(y)); }
 
   // luna: "2026-11" -> [{date:'2026-11-02', dow:1, closed:false, why:''}...] doar zile de luni-vineri
+  // closed = zi liberă legală (nu e zi lucrătoare, nu se poate edita)
   function monthDays(luna) {
     const [y, mo] = luna.split('-').map(Number);
     const out = [];
-    const c = closed(y), sh = shut(y);
+    const c = closed(y);
     for (let d = new Date(y, mo - 1, 1); d.getMonth() === mo - 1; d = addDays(d, 1)) {
       const dow = d.getDay();
       if (dow === 0 || dow === 6) continue;
       const k = iso(d);
-      out.push({ date: k, day: d.getDate(), dow, closed: c.has(k), inchis: sh.has(k), why: c.get(k) || sh.get(k) || '' });
+      out.push({ date: k, day: d.getDate(), dow, closed: c.has(k), why: c.get(k) || '' });
     }
     return out;
   }
 
   // zile lucrătoare = luni-vineri minus sărbătorile legale
   function workingDays(luna) { return monthDays(luna).filter(d => !d.closed); }
-  // zile lucrătoare în care afterschool-ul e închis (absență automată pentru toți)
-  function shutWorkingDays(luna) { return monthDays(luna).filter(d => d.inchis && !d.closed); }
+  function isLegal(date) { return closed(Number(date.slice(0, 4))).get(date) || ''; }
+  // luni din săptămâna care conține data
+  function monday(date) { const d = new Date(date + 'T12:00:00'); const dow = d.getDay() || 7; return iso(addDays(d, 1 - dow)); }
+  function weekDays(mon) { const d = new Date(mon + 'T12:00:00'); return [0, 1, 2, 3, 4].map(i => iso(addDays(d, i))); }
+  function shiftDays(date, n) { return iso(addDays(new Date(date + 'T12:00:00'), n)); }
 
   const LUNI = ['Ianuarie', 'Februarie', 'Martie', 'Aprilie', 'Mai', 'Iunie', 'Iulie', 'August', 'Septembrie', 'Octombrie', 'Noiembrie', 'Decembrie'];
   const ZILE = ['D', 'L', 'Ma', 'Mi', 'J', 'V', 'S'];
@@ -82,5 +66,5 @@
   function today() { return iso(new Date()); }
   function fmtDate(s) { if (!s) return ''; const [y, m, d] = s.split('-'); return `${d}.${m}.${y}`; }
 
-  window.Cal = { monthDays, workingDays, shutWorkingDays, monthLabel, monthShort, monthName, currentMonth, shiftMonth, today, fmtDate, iso, LUNI, ZILE, orthodoxEaster };
+  window.Cal = { monthDays, workingDays, isLegal, monday, weekDays, shiftDays, monthLabel, monthShort, monthName, currentMonth, shiftMonth, today, fmtDate, iso, LUNI, ZILE, orthodoxEaster };
 })();
