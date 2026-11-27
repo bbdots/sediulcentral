@@ -106,6 +106,12 @@
     state.plati = state.plati || [];
     state.cheltuieli = state.cheltuieli || [];
     if (!state.settings.startLuna) state.settings.startLuna = Cal.currentMonth();
+    // la prima deschidere încarcă automat datele inițiale (copii, absențe, opționale), dacă fișierul există
+    const seed = window.TICPITIC_DATE_INITIALE;
+    if (!state.students.length && seed && !localStorage.getItem(KEY + '-seeded')) {
+      importData(seed, 'merge');
+      localStorage.setItem(KEY + '-seeded', '1');
+    }
     return state;
   }
 
