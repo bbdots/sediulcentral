@@ -1,0 +1,5 @@
+# Datele elevilor NU se pun în repository (date personale, GDPR)
+*.json
+*.xlsx
+*.csv
+date/
