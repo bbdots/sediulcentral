@@ -13,26 +13,56 @@
       Email: ${esc(f.email)} | Tel: ${esc(f.telefon)}</div>`;
   }
 
+  // număr notă: NP-AAAALL-NN, NN = poziția elevului în lista alfabetică (stabil pe lună)
+  function nrNota(c) {
+    const idx = Store.activeStudents().findIndex(x => x.id === c.sid);
+    return `NP ${c.luna.replace('-', '')}-${String(idx + 1).padStart(2, '0')}`;
+  }
+
   function nota(c, s) {
-    const f = F();
-    const rows = [
-      ['Zile lucrătoare', c.zile], ['Absențe', c.absente], ['Prezențe', c.prezente],
-      [c.tip === 'zilnic' ? `Taxă (${c.prezente} zile × ${s.tarif.sumaZi} lei)` : 'Taxă lunară', lei(c.taxa)],
-    ];
-    if (c.masa) rows.push([`Masă (${c.prezente} × ${T().masaZi} lei)`, lei(c.masa)]);
-    if (c.transport) rows.push([`Transport / Mic dejun (${c.prezente} × ${T().transportZi} lei)`, lei(c.transport)]);
-    const opt = c.optionale.map(o => [`Opțional: ${o.nume}${o.detaliu ? ' (' + o.detaliu + ')' : ''}`, lei(o.suma)]);
-    if (c.exceptii) rows.push(['Excepții', lei(c.exceptii)]);
-    const iban = f.iban ? `<div class="small">Plată prin transfer: ${esc(f.denumire)} · IBAN ${esc(f.iban)}${f.banca ? ' · ' + esc(f.banca) : ''} · Detalii: ${esc(s.nume)} ${esc(Cal.monthLabel(c.luna))}</div>` : '';
-    return `<div class="nota">
-      <div class="top"><div><div class="t">NOTĂ DE PLATĂ</div><div>${esc(f.brand)}</div></div>
-      <div class="right"><b>${esc(Cal.monthLabel(c.luna))}</b><br>Elev: <b>${esc(s.nume)}</b>${s.clasa ? '<br>Clasa ' + esc(s.clasa) : ''}</div></div>
-      <table>${rows.concat(opt).map(r => `<tr><td>${r[0]}</td><td class="num">${r[1]}</td></tr>`).join('')}</table>
-      ${c.info ? `<div class="small" style="margin-top:6px"><b>Informații adiționale:</b> ${esc(c.info)}</div>` : ''}
-      <div class="total">TOTAL DE PLATĂ: ${lei(c.total)}</div>
-      ${c.platit ? `<div class="right small">Achitat: ${lei(c.platit)} · Rest: ${lei(c.sold)}</div>` : ''}
-      <div class="small">Plata se face în avans, între 1 și ${T().scadentaZi} ale lunii. Întârzierea atrage penalități de ${T().penalizareZi} lei/zi (max. ${T().penalizareMax} lei/lună).</div>
-      ${iban}
+    const f = F(), t = T();
+    const [an, ln] = c.luna.split('-');
+    const scadenta = `${String(t.scadentaZi).padStart(2, '0')}.${ln}.${an}`;
+    const item = (label, detail, val, cls = '') => `<div class="r-item ${cls}"><span class="r-lbl">${label}${detail ? ` <small>${detail}</small>` : ''}</span><span class="r-dots"></span><span class="r-val">${val}</span></div>`;
+    const items = [];
+    items.push(item(c.tip === 'zilnic' ? 'Taxă afterschool' : 'Taxă lunară afterschool', c.tip === 'zilnic' ? `${c.prezente} zile × ${lei(s.tarif.sumaZi)}` : (s.tarif.tip === 'fix' ? 'tarif fix' : ''), lei(c.taxa)));
+    if (c.masa) items.push(item('Masă', `${c.prezente} zile × ${lei(t.masaZi)}`, lei(c.masa)));
+    if (c.transport) items.push(item('Transport / Mic dejun', `${c.prezente} zile × ${lei(t.transportZi)}`, lei(c.transport)));
+    const opt = c.optionale.map(o => item(o.nume, o.detaliu, lei(o.suma), 'opt'));
+    const exc = c.exceptii ? item('Excepții', c.info ? esc(c.info) : '', lei(c.exceptii), c.exceptii < 0 ? 'minus' : '') : '';
+    const status = c.platit >= c.total && c.total > 0
+      ? '<div class="r-stamp">ACHITAT</div>'
+      : '';
+    return `<div class="receipt">
+      <div class="r-head">
+        <div class="r-logo">TP</div>
+        <div class="r-brand"><div class="r-name">${esc(f.brand)}</div>
+          <div class="r-firm">${esc(f.denumire)} · CUI ${esc(f.cui)} · ${esc(f.regCom)}</div>
+          <div class="r-firm">${esc(f.punctLucru)} · ${esc(f.telefon)}</div></div>
+        <div class="r-doc"><div class="r-title">NOTĂ DE PLATĂ</div><div class="r-nr">${nrNota(c)}</div><div class="r-date">Emisă ${Cal.fmtDate(Cal.today())}</div></div>
+      </div>
+      <div class="r-body">
+        <div class="r-info">
+          <div><span>Elev</span><b>${esc(s.nume)}</b></div>
+          <div><span>Clasa</span><b>${esc(s.clasa) || '–'}</b></div>
+          <div><span>Luna</span><b>${esc(Cal.monthLabel(c.luna))}</b></div>
+          <div><span>Scadență</span><b>${scadenta}</b></div>
+          <div class="r-days"><i>${c.zile}<small>zile</small></i><i class="pres">${c.prezente}<small>prez.</small></i><i class="abs">${c.absente}<small>abs.</small></i></div>
+        </div>
+        <div class="r-sec">Servicii</div>
+        ${items.join('')}
+        ${opt.length ? `<div class="r-sec">Opționale</div>${opt.join('')}` : ''}
+        ${exc ? `<div class="r-sec">Ajustări</div>${exc}` : ''}
+        ${!c.exceptii && c.info ? `<div class="r-note">${esc(c.info)}</div>` : ''}
+        <div class="r-total"><span>TOTAL DE PLATĂ</span><b>${lei(c.total)}</b>${status}</div>
+        ${c.platit && c.platit < c.total ? `<div class="r-paid">Achitat: ${lei(c.platit)} · <b>Rest de plată: ${lei(c.sold)}</b></div>` : ''}
+        <div class="r-foot">
+          <div class="r-terms">Plata se face în avans, în perioada 1–${t.scadentaZi} ale lunii, numerar la sediu${f.iban ? ` sau prin transfer în contul <b>${esc(f.iban)}</b>${f.banca ? ' (' + esc(f.banca) + ')' : ''}, cu mențiunea „${esc(s.nume)} – ${esc(Cal.monthLabel(c.luna))}”` : ''}.
+            Întârzierea atrage penalități de ${t.penalizareZi} lei/zi (max. ${t.penalizareMax} lei/lună).</div>
+          <div class="r-sign"><div><span></span>Întocmit</div><div><span></span>Am primit, părinte</div></div>
+        </div>
+      </div>
+      <div class="r-thanks">Mulțumim! · ${esc(f.email)}</div>
     </div>`;
   }
 

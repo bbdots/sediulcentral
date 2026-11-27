@@ -118,12 +118,50 @@ tfoot td { font-weight: 700; background: #faf9f7; }
 .doc .fill { border-bottom: 1px dotted #000; padding: 0 4px; min-width: 120px; display: inline-block; }
 .doc .sig { display: flex; justify-content: space-between; margin-top: 40px; }
 .doc .sig div { width: 45%; text-align: center; }
-.nota { font-family: system-ui, sans-serif; border: 2px solid #1f3a33; border-radius: 10px; padding: 16px 18px; margin-bottom: 14px; page-break-inside: avoid; break-inside: avoid; }
-.nota .top { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid #999; padding-bottom: 8px; margin-bottom: 8px; }
-.nota .top .t { font-size: 16px; font-weight: 800; }
-.nota table td { padding: 4px 6px; border-bottom: 1px solid #ddd; font-size: 13px; }
-.nota .total { font-size: 18px; font-weight: 800; text-align: right; margin-top: 8px; }
-.nota .small { font-size: 11px; color: #444; }
+/* notă de plată – aspect de chitanță */
+.receipt { --r1: #2f6f5e; --r2: #f2c14e; --r3: #e8f3ee; --r4: #fff8e6; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1f2328;
+  width: 100%; max-width: 720px; margin: 0 auto 10mm; border-radius: 14px; overflow: hidden; border: 1.5px solid var(--r1); background: #fff;
+  page-break-inside: avoid; break-inside: avoid; position: relative; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.receipt .r-head { display: flex; gap: 12px; align-items: center; background: var(--r1); color: #fff; padding: 10px 16px;
+  background-image: radial-gradient(circle at 92% -20%, rgba(242,193,78,.35) 0 80px, transparent 81px); }
+.receipt .r-logo { width: 40px; height: 40px; border-radius: 10px; background: var(--r2); color: var(--r1); font-weight: 900; font-size: 18px; display: grid; place-items: center; flex-shrink: 0; }
+.receipt .r-brand { flex: 1; min-width: 0; }
+.receipt .r-name { font-weight: 800; font-size: 17px; letter-spacing: .02em; }
+.receipt .r-firm { font-size: 10.5px; opacity: .85; line-height: 1.4; }
+.receipt .r-doc { text-align: right; }
+.receipt .r-title { font-weight: 800; font-size: 13px; letter-spacing: .08em; background: var(--r2); color: var(--r1); padding: 3px 8px; border-radius: 6px; display: inline-block; }
+.receipt .r-nr { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; margin-top: 5px; }
+.receipt .r-date { font-size: 10.5px; opacity: .85; }
+.receipt .r-body { padding: 10px 18px 8px; }
+.receipt .r-info { display: grid; grid-template-columns: 1.8fr .6fr 1.2fr 1fr auto; gap: 8px; align-items: center; background: var(--r4); border: 1px dashed #e3c776; border-radius: 10px; padding: 6px 10px; }
+.receipt .r-info span { display: block; font-size: 9.5px; text-transform: uppercase; letter-spacing: .06em; color: #8a6d1d; }
+.receipt .r-info b { font-size: 13px; }
+.receipt .r-days { display: flex; gap: 4px; }
+.receipt .r-days i { font-style: normal; font-weight: 800; font-size: 14px; text-align: center; border-radius: 8px; padding: 2px 8px; background: #f2f1ee; line-height: 1.1; }
+.receipt .r-days i small { display: block; font-size: 8.5px; font-weight: 500; color: #5c6168; }
+.receipt .r-days .pres { background: var(--r3); color: var(--r1); }
+.receipt .r-days .abs { background: #fbe9e7; color: #b3261e; }
+.receipt .r-sec { font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--r1); margin: 7px 0 1px; padding-bottom: 3px; border-bottom: 1.5px solid var(--r3); }
+.receipt .r-item { display: flex; align-items: baseline; gap: 6px; padding: 2px 0; font-size: 12.5px; }
+.receipt .r-lbl small { font-size: 10.5px; color: #6b7078; }
+.receipt .r-dots { flex: 1; border-bottom: 1.5px dotted #c9c6be; transform: translateY(-3px); }
+.receipt .r-val { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+.receipt .r-item.minus .r-val { color: #b3261e; }
+.receipt .r-note { font-size: 11px; color: #5c6168; margin-top: 6px; font-style: italic; }
+.receipt .r-total { position: relative; display: flex; justify-content: space-between; align-items: center; margin-top: 8px; padding: 7px 14px; border-radius: 10px;
+  background: var(--r1); color: #fff; }
+.receipt .r-total span { font-size: 12px; font-weight: 700; letter-spacing: .08em; }
+.receipt .r-total b { font-size: 20px; color: var(--r2); font-variant-numeric: tabular-nums; }
+.receipt .r-stamp { position: absolute; right: 140px; top: -8px; border: 3px solid #2e9e6b; color: #2e9e6b; background: rgba(255,255,255,.92); font-weight: 900; letter-spacing: .12em; padding: 2px 10px; border-radius: 6px; transform: rotate(-8deg); font-size: 15px; }
+.receipt .r-paid { text-align: right; font-size: 12px; margin-top: 6px; color: #b5541c; }
+.receipt .r-foot { display: flex; gap: 18px; align-items: flex-end; margin-top: 6px; }
+.receipt .r-terms { flex: 1; font-size: 9.5px; color: #6b7078; line-height: 1.45; }
+.receipt .r-sign { display: flex; gap: 14px; }
+.receipt .r-sign div { font-size: 10px; color: #6b7078; text-align: center; width: 110px; }
+.receipt .r-sign span { display: block; border-bottom: 1px solid #9a9da3; height: 22px; margin-bottom: 3px; }
+.receipt .r-thanks { text-align: center; font-size: 10.5px; color: var(--r1); padding: 4px; background: var(--r3);
+  border-top: 2px dashed #fff; background-image: repeating-linear-gradient(90deg, var(--r3) 0 10px, #dcebe4 10px 20px); }
+@media print { .receipt { margin-bottom: 6mm; } .receipt:nth-of-type(2n) { page-break-after: always; break-after: page; } }
 .page-break { page-break-after: always; break-after: page; }
 
 @media print {

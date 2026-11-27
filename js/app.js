@@ -477,7 +477,7 @@
           <th class="num">Excepții (±lei)</th><th>Informații adiționale</th><th class="num">Total</th><th class="num">Rest</th><th></th></tr>
         ${rows.map(({ s, c }) => `<tr>
           <td><a href="#/elev/${s.id}">${esc(s.nume)}</a>${s.tarif.tip !== 'standard' ? ` <span class="pill">${s.tarif.tip === 'fix' ? 'fix' : 'zilnic'}</span>` : ''}</td>
-          <td class="num">${c.absente}</td><td class="num">${c.prezente}</td><td class="num">${lei(c.taxa)}</td><td class="num">${c.masa ? lei(c.masa) : '–'}</td><td class="num">${c.transport ? lei(c.transport) : '–'}</td>
+          <td class="num">${c.absente}</td><td class="num">${s.tarif.tip === 'zilnic' ? `<input type="number" min="0" data-prez="${s.id}" value="${c.prezente}" title="Zile de prezență (tarif pe zi)" style="width:56px">` : c.prezente}</td><td class="num">${lei(c.taxa)}</td><td class="num">${c.masa ? lei(c.masa) : '–'}</td><td class="num">${c.transport ? lei(c.transport) : '–'}</td>
           <td class="num" title="${esc(c.optionale.map(o => o.nume + ': ' + o.suma).join(', '))}">${c.totalOpt ? lei(c.totalOpt) : '–'}</td>
           ${sedOpts.map(o => s.optionale[o.id] ? `<td class="num"><input type="number" min="0" data-sed="${s.id}" data-o="${o.id}" value="${((m.ajustari[s.id] || {}).sedinte || {})[o.id] || ''}" style="width:60px"></td>` : '<td></td>').join('')}
           <td class="num"><input type="number" data-exc="${s.id}" value="${c.exceptii || ''}" style="width:90px"></td>
@@ -491,6 +491,7 @@
     bindMonthPicker(v, () => routes.note(v));
     const aj = sid => (m.ajustari[sid] = m.ajustari[sid] || {});
     $$('[data-exc]', v).forEach(i => i.onchange = () => { aj(i.dataset.exc).exceptii = Number(i.value) || 0; Store.save(); routes.note(v); });
+    $$('[data-prez]', v).forEach(i => i.onchange = () => { const a = aj(i.dataset.prez); if (i.value === '') delete a.prezente; else a.prezente = Number(i.value); Store.save(); routes.note(v); });
     $$('[data-info]', v).forEach(i => i.onchange = () => { aj(i.dataset.info).info = i.value; Store.save(); });
     $$('[data-sed]', v).forEach(i => i.onchange = () => { const a = aj(i.dataset.sed); a.sedinte = a.sedinte || {}; a.sedinte[i.dataset.o] = Number(i.value) || 0; Store.save(); routes.note(v); });
     $$('[data-print]', v).forEach(b => b.onclick = () => { const s = Store.student(b.dataset.print); Docs.print(Docs.nota(Billing.calc(s, ui.luna), s)); });

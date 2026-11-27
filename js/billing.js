@@ -19,7 +19,8 @@
     const aj = m.ajustari[s.id] || {};
     const zile = zileLucratoare(luna);
     const abs = absences(s.id, luna);
-    const prezente = Math.max(0, zile - abs.nr);
+    // pentru tarif zilnic se pot introduce direct zilele de prezenta (copil care vine doar unele zile)
+    const prezente = aj.prezente != null && aj.prezente !== '' ? Number(aj.prezente) : Math.max(0, zile - abs.nr);
     const t = s.tarif;
     let taxa = 0, masa = 0, transport = 0;
     if (t.tip === 'zilnic') taxa = (Number(t.sumaZi) || 0) * prezente;
