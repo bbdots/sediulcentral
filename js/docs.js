@@ -39,7 +39,7 @@
         <div class="r-brand"><div class="r-name">${esc(f.brand)}</div>
           <div class="r-firm">${esc(f.denumire)} · CUI ${esc(f.cui)} · ${esc(f.regCom)}</div>
           <div class="r-firm">${esc(f.punctLucru)} · ${esc(f.telefon)}</div></div>
-        <div class="r-doc"><div class="r-title">NOTĂ DE PLATĂ</div><div class="r-nr">${nrNota(c)}</div><div class="r-date">Emisă ${Cal.fmtDate(Cal.today())}</div></div>
+        <div class="r-doc"><div class="r-title">NOTĂ DE PLATĂ</div><div class="r-date">Emisă ${Cal.fmtDate(Cal.today())}</div></div>
       </div>
       <div class="r-body">
         <div class="r-info">

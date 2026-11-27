@@ -32,6 +32,10 @@ De aceea:
 - **Nota pe luna L se plătește în avans, între 1 și 5 ale lunii L.** Se iau zilele lucrătoare din L
   și se scad absențele din luna L−1 (regularizare). Exemplu: nota pe decembrie = zile lucrătoare
   decembrie − absențe noiembrie. Absențele se trec în *Prezență și absențe* pe luna în care au avut loc.
+- Zile lucrătoare = luni–vineri minus **sărbătorile legale**.
+- Zilele în care afterschool-ul e închis conform contractului, dar nu sunt libere legal (24–31 decembrie,
+  punți, a treia zi de Paște, ultima săptămână din august), rămân zile lucrătoare și se trec **automat ca
+  absențe** pentru toți copiii (marcate „Î” în grilă), deci se scad din nota lunii următoare.
 - Numărul de zile lucrătoare se poate seta manual din *Note de plată → Zile lucrătoare*.
 - Notele se pot tipări (două pe A4) sau descărca toate ca imagini JPG pătrate 1080 × 1080 (arhivă ZIP).
 

@@ -81,7 +81,7 @@
     const fara = elevi.filter(s => !s.parinti[0].tel);
     const optCount = {};
     elevi.forEach(s => Object.keys(s.optionale).forEach(o => optCount[o] = (optCount[o] || 0) + 1));
-    const closedDays = Cal.monthDays(ui.luna).filter(d => d.closed);
+    const closedDays = Cal.monthDays(ui.luna).filter(d => d.closed || d.inchis);
 
     v.innerHTML = `
       <div class="head"><div><h1>Panou</h1><p class="sub">Situația pe ${Cal.monthLabel(ui.luna)}</p></div>${monthPicker()}</div>
@@ -370,16 +370,16 @@
     const elevi = Store.activeStudents();
     const zile = Billing.zileLucratoare(ui.luna);
     v.innerHTML = `
-      <div class="head"><div><h1>Prezență și absențe</h1><p class="sub">Click pe o zi = absent (roșu). Zilele gri sunt sărbători / închise. Absențele din ${Cal.monthName(ui.luna)} se scad din nota pe ${Cal.monthName(Cal.shiftMonth(ui.luna, 1))}.</p></div>
+      <div class="head"><div><h1>Prezență și absențe</h1><p class="sub">Click pe o zi = absent (roșu). Gri = sărbătoare legală (nu e zi lucrătoare). Portocaliu „Î” = afterschool închis (vacanță, punte etc.), absență automată pentru toți. Absențele din ${Cal.monthName(ui.luna)} se scad din nota pe ${Cal.monthName(Cal.shiftMonth(ui.luna, 1))}.</p></div>
         <div class="toolbar">${monthPicker()}<button id="exp">Export CSV</button></div></div>
       <div class="table-wrap att"><table>
         <tr><th>Elev</th>${days.map(d => `<th class="${d.closed ? 'wk' : ''}" title="${esc(d.why)}">${d.day}<span class="d">${Cal.ZILE[d.dow]}</span></th>`).join('')}<th class="num">Abs.</th></tr>
         ${elevi.map(s => {
           const list = new Set(m.absente[s.id] || []);
           const nr = Billing.absences(s.id, ui.luna);
-          return `<tr><td><a href="#/elev/${s.id}">${esc(s.nume)}</a></td>${days.map(d => d.closed ? `<td style="background:#f1efea"></td>` :
+          return `<tr><td><a href="#/elev/${s.id}">${esc(s.nume)}</a></td>${days.map(d => d.closed ? `<td style="background:#f1efea"></td>` : d.inchis ? `<td title="${esc(d.why)}"><span class="cell shut">Î</span></td>` :
             `<td><button class="cell ${list.has(d.date) ? 'abs' : ''}" data-s="${s.id}" data-d="${d.date}">${list.has(d.date) ? 'A' : ''}</button></td>`).join('')}
-            <td class="num"><input type="number" min="0" data-nr="${s.id}" value="${nr.nr}" style="width:56px;padding:3px 5px" title="${nr.sursa === 'număr' ? 'Număr introdus manual' : 'Calculat din grilă'}" ${list.size ? 'disabled' : ''}></td>
+            <td class="num"><input type="number" min="0" data-nr="${s.id}" value="${nr.manual}" style="width:56px;padding:3px 5px" title="${nr.sursa === 'număr' ? 'Număr introdus manual' : 'Calculat din grilă'}" ${list.size ? 'disabled' : ''}>${nr.auto ? ` <span class="muted" title="zile cu afterschool închis">+${nr.auto} Î</span>` : ''}</td>
             </tr>`;
         }).join('') || `<tr><td class="empty" colspan="${days.length + 3}">Niciun elev activ.</td></tr>`}
       </table></div>
@@ -397,8 +397,8 @@
       Store.save(); routes.prezenta(v);
     });
     $('#exp', v).onclick = () => {
-      const rows = [['Elev', ...days.map(d => d.day), 'Absențe', 'Prezențe']];
-      elevi.forEach(s => { const l = new Set(m.absente[s.id] || []); const n = Billing.absences(s.id, ui.luna).nr; rows.push([s.nume, ...days.map(d => d.closed ? '-' : l.has(d.date) ? 'A' : ''), n, zile - n]); });
+      const rows = [['Elev', ...days.map(d => d.day), 'Absențe (incl. zile închise)']];
+      elevi.forEach(s => { const l = new Set(m.absente[s.id] || []); const n = Billing.absences(s.id, ui.luna).nr; rows.push([s.nume, ...days.map(d => d.closed ? '-' : d.inchis ? 'Î' : l.has(d.date) ? 'A' : ''), n]); });
       download(`prezenta-${ui.luna}.csv`, csv(rows), 'text/csv');
     };
   };

@@ -83,6 +83,7 @@ tfoot td { font-weight: 700; background: #faf9f7; }
 .att .cell { width: 26px; height: 26px; border-radius: 6px; border: 1px solid var(--line); background: #fff; cursor: pointer; display: inline-grid; place-items: center; font-weight: 700; color: #fff; padding: 0; }
 .att .cell.abs { background: var(--bad); border-color: var(--bad); }
 .att .cell:hover { border-color: var(--accent); }
+.att .cell.shut { background: #f6c99f; border-color: #e8a96f; color: #8a4310; cursor: default; }
 .att th.wk { color: var(--muted); font-weight: 400; }
 .att th .d { display: block; font-size: 10px; }
 /* pickup board */

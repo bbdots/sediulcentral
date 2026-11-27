@@ -53,8 +53,7 @@
     font(ctx, 24, 800); const lbl = 'NOTĂ DE PLATĂ'; const lw = ctx.measureText(lbl).width + 28;
     rr(ctx, SIZE - M - lw, 36, lw, 42, 10); ctx.fillStyle = C.galben; ctx.fill();
     ctx.fillStyle = C.verde; ctx.textAlign = 'right'; ctx.fillText(lbl, SIZE - M - 14, 66);
-    ctx.fillStyle = '#fff'; font(ctx, 22, 600); ctx.fillText(Docs.nrNota(c), SIZE - M, 108);
-    font(ctx, 18); ctx.globalAlpha = .88; ctx.fillText('Emisă ' + Cal.fmtDate(Cal.today()), SIZE - M, 134); ctx.globalAlpha = 1;
+    ctx.fillStyle = '#fff'; font(ctx, 19); ctx.globalAlpha = .88; ctx.fillText('Emisă ' + Cal.fmtDate(Cal.today()), SIZE - M, 112); ctx.globalAlpha = 1;
     ctx.textAlign = 'left';
 
     // ---- caseta elev

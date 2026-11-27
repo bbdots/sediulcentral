@@ -3,9 +3,11 @@
   function absences(sid, luna) {
     const m = Store.month(luna);
     const list = m.absente[sid] || [];
-    if (list.length) return { nr: list.length, dates: list.slice().sort(), sursa: 'grilă' };
-    if (m.absenteNr[sid] != null) return { nr: Number(m.absenteNr[sid]) || 0, dates: [], sursa: 'număr' };
-    return { nr: 0, dates: [], sursa: '' };
+    // zilele în care afterschool-ul e închis (dar nu libere legal) contează automat ca absențe
+    const auto = Cal.shutWorkingDays(luna).map(d => d.date).filter(d => !list.includes(d));
+    if (list.length) return { nr: list.length + auto.length, manual: list.length, auto: auto.length, dates: list.concat(auto).sort(), sursa: 'grilă' };
+    if (m.absenteNr[sid] != null) return { nr: (Number(m.absenteNr[sid]) || 0) + auto.length, manual: Number(m.absenteNr[sid]) || 0, auto: auto.length, dates: auto, sursa: 'număr' };
+    return { nr: auto.length, manual: 0, auto: auto.length, dates: auto, sursa: '' };
   }
 
   function zileLucratoare(luna) {
